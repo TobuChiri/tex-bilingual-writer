@@ -2,15 +2,15 @@
 
 修改英文 LaTeX 稿里的中文对照注释，先预览英文差异，再决定是否写入。支持单句同步、整段重译、行内建议、编号列表、词数统计和 PDF 预览。可以只维护英文稿，需要时再更新中文稿。
 
-**[下载 v3.0.1 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.1/tex-bilingual-writer-3.0.1.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+**[下载 v3.0.2 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.2/tex-bilingual-writer-3.0.2.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
 
 ## 使用效果
 
-把中文注释中的「每张图像都通过了检查」改成「只有一张图像未通过检查」，点 **同步本段**。先看差异，再选「写入英文」或「放弃」。图中第一句和样本数保持原样，第二句改变了结论。
+把中文注释中的「我们检查了 12 张图像。」改成「14 张图像。」，按 **Ctrl+Alt+Y**（macOS 为 `Cmd+Alt+Y`）或点 **同步本段**。先看左右对照的英文差异：只有 `12 → 14` 改变，其余内容保持原样；确认后点底部的 **核对并写入英文**，英文稿随之更新。
 
-![中文注释与英文差异示意。保留 We checked 12 images.，将第二句改成 Only one image failed the check.，段落增加 1 词。](docs/preview.png)
+![真实操作演示：在中文注释里把 12 改成 14，触发同步预览，核对英文差异后写入英文。](docs/demo.gif)
 
-*示意图使用仓库自带的虚构示例，合并展示编辑和审阅两个视图。词数由 TeXcount 实测，实际译文随模型变化。*
+*实录使用仓库自带的虚构示例，在 VS Code 中实际编辑、预览并写入。该例走本地精确替换，无需调用模型。*
 
 <details>
 <summary><strong>再看一个例子 · 只改数字，用 Tab 接受行内建议</strong></summary>
@@ -51,15 +51,15 @@
 
 > **从 2.x 或更早版本迁移**　3.0 更换了扩展标识。请先在扩展列表中禁用旧版，避免同一文稿出现两套按钮。安装新版后，在「配置默认来源与 API」中重新选择来源。自填密钥需要重新录入，旧版的密钥和同步历史不会自动迁移。需要保留原工作区偏好时，按第 6 节在新设置前缀下重新设置。
 
-1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.1.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
+1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.2.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
 2. 在下载目录打开 PowerShell，执行第一条命令，将结果与校验文件对照。第二条命令用来安装或升级。
 3. 也可以按 `Ctrl+Shift+X`，点扩展视图右上角「…」→「从 VSIX 安装」，选择下载的文件。详见 [VS Code 安装说明](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)。
 4. 保存正在编辑的文件，按 `Ctrl+Shift+P` 或 F1，执行 `Developer: Reload Window`。搜索「TeX 中英写作助手」并核对版本。
 5. 在「文件 → 打开文件夹」中选择可信任的论文目录。首次使用推荐先复制本仓库的 `example` 文件夹，打开其中的 `main.tex`。只打开单个文件时，保存翻译和行内建议可能无法启用。
 
 ```powershell
-Get-FileHash .\tex-bilingual-writer-3.0.1.vsix -Algorithm SHA256
-code --install-extension .\tex-bilingual-writer-3.0.1.vsix --force
+Get-FileHash .\tex-bilingual-writer-3.0.2.vsix -Algorithm SHA256
+code --install-extension .\tex-bilingual-writer-3.0.2.vsix --force
 ```
 
 若终端找不到 `code`，用图形界面安装即可。要使用词数或编译功能，在 VS Code 终端逐项检查所需工具。修改系统 PATH 后请完全退出并重新打开 VS Code。
@@ -172,5 +172,5 @@ We checked 12 images. Each image passed the check.
 
 ```powershell
 npm test
-npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.1.vsix
+npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.2.vsix
 ```
