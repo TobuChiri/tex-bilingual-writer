@@ -3,7 +3,7 @@
   "displayName": "TeX 中英写作助手",
   "description": "按中文对照注释同步或重译英文 LaTeX 段落，支持行内建议、差异确认、词数统计和多种模型来源。",
   "publisher": "tobuchiri",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
