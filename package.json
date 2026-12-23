@@ -1,0 +1,563 @@
+{
+  "name": "icme-codex-sync",
+  "displayName": "TeX 中英写作助手",
+  "description": "按中文对照注释同步或重译英文 LaTeX 段落，支持行内建议、差异确认、词数统计和多种模型来源。",
+  "publisher": "icme-local",
+  "version": "2.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:latex",
+    "onLanguage:tex"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "icmeSync.preview",
+        "title": "按中文注释更新当前段落",
+        "category": "TeX 中英写作助手",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "icmeSync.accept",
+        "title": "确认写入预览中的修改",
+        "category": "TeX 中英写作助手",
+        "icon": "$(check)"
+      },
+      {
+        "command": "icmeSync.discard",
+        "title": "放弃本次预览",
+        "category": "TeX 中英写作助手",
+        "icon": "$(close)"
+      },
+      {
+        "command": "icmeSync.check",
+        "title": "检查模型配置与段落配对",
+        "category": "TeX 中英写作助手",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "icmeSync.toggle",
+        "title": "切换手动保存时翻译",
+        "category": "TeX 中英写作助手",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "icmeSync.codex",
+        "title": "使用 Codex 深度润色所选段落",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "icmeSync.settings",
+        "title": "打开同步设置",
+        "category": "TeX 中英写作助手",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "icmeSync.key",
+        "title": "设置或清除当前 API 密钥",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "icmeSync.model",
+        "title": "选择同步模型与推理强度",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "icmeSync.build",
+        "title": "编译当前稿件",
+        "category": "TeX 中英写作助手",
+        "icon": "$(tools)",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.pdf",
+        "title": "预览当前稿件 PDF",
+        "category": "TeX 中英写作助手",
+        "icon": "$(open-preview)",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.log",
+        "title": "查看编译日志",
+        "category": "TeX 中英写作助手",
+        "icon": "$(output)",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.chinese",
+        "title": "更新中文稿（汇总改动）",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.chineseAll",
+        "title": "对照整篇注释检查中文稿（含历史差异）",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.toggleChinese",
+        "title": "切换是否同时修改中文稿",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.rewriteAbstract",
+        "title": "按中文重译摘要并预览",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "icmeSync.formatNotes",
+        "title": "整理中文对照格式（标记独占一行）",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "icmeSync.details",
+        "title": "查看最近校验详情",
+        "category": "TeX 中英写作助手",
+        "icon": "$(list-unordered)"
+      },
+      {
+        "command": "icmeSync.toggleInline",
+        "title": "切换行内英文建议",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.inlineNow",
+        "title": "立即生成本段行内建议",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && config.icmeSync.inlineSuggest"
+      },
+      {
+        "command": "icmeSync.acceptInline",
+        "title": "接受本段行内建议",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady"
+      },
+      {
+        "command": "icmeSync.rejectInline",
+        "title": "放弃本段行内建议",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady"
+      },
+      {
+        "command": "icmeSync.splitList",
+        "title": "拆为编号列表（逐项中英对照）",
+        "category": "TeX 中英写作助手",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.configure",
+        "title": "配置默认来源与 API",
+        "category": "TeX 中英写作助手",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "icmeSync.rewriteParagraph",
+        "title": "按中文重译本段",
+        "category": "TeX 中英写作助手",
+        "icon": "$(refresh)",
+        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "icmeSync.preview",
+        "key": "ctrl+alt+y",
+        "mac": "cmd+alt+y",
+        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "icmeSync.acceptInline",
+        "key": "tab",
+        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
+      },
+      {
+        "command": "icmeSync.rejectInline",
+        "key": "escape",
+        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "icmeSync.preview",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@9"
+        },
+        {
+          "submenu": "icmeSync.tools",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@8"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "icmeSync.preview",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@2"
+        },
+        {
+          "command": "icmeSync.accept",
+          "when": "resourceScheme == icme-sync && icmeSync.pending",
+          "group": "navigation@1"
+        },
+        {
+          "command": "icmeSync.discard",
+          "when": "resourceScheme == icme-sync && icmeSync.pending",
+          "group": "navigation@2"
+        },
+        {
+          "command": "icmeSync.settings",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@3"
+        },
+        {
+          "command": "icmeSync.details",
+          "when": "resourceScheme == icme-sync && icmeSync.pending",
+          "group": "navigation@3"
+        },
+        {
+          "command": "icmeSync.configure",
+          "group": "navigation@4",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        }
+      ],
+      "icmeSync.tools": [
+        {
+          "command": "icmeSync.build",
+          "group": "1_build@0"
+        },
+        {
+          "command": "icmeSync.pdf",
+          "group": "1_build@1"
+        },
+        {
+          "command": "icmeSync.log",
+          "group": "1_build@2"
+        },
+        {
+          "command": "icmeSync.preview",
+          "group": "2_sync@3",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "icmeSync.codex",
+          "group": "2_sync@4",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "icmeSync.toggle",
+          "group": "2_sync@5",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "icmeSync.check",
+          "group": "2_sync@6",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "icmeSync.settings",
+          "group": "3_settings@7"
+        },
+        {
+          "command": "icmeSync.model",
+          "group": "3_settings@8"
+        },
+        {
+          "command": "icmeSync.key",
+          "group": "3_settings@9"
+        },
+        {
+          "command": "icmeSync.chinese",
+          "group": "2_sync@7"
+        },
+        {
+          "command": "icmeSync.chineseAll",
+          "group": "2_sync@8"
+        },
+        {
+          "command": "icmeSync.toggleChinese",
+          "group": "2_sync@9"
+        },
+        {
+          "command": "icmeSync.rewriteAbstract",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "2_sync@4"
+        },
+        {
+          "command": "icmeSync.formatNotes",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "2_sync@5"
+        },
+        {
+          "command": "icmeSync.details",
+          "group": "3_settings@0"
+        },
+        {
+          "command": "icmeSync.toggleInline",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "2_inline@19"
+        },
+        {
+          "command": "icmeSync.inlineNow",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && config.icmeSync.inlineSuggest",
+          "group": "2_inline@20"
+        },
+        {
+          "command": "icmeSync.acceptInline",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady",
+          "group": "2_inline@21"
+        },
+        {
+          "command": "icmeSync.rejectInline",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && icmeSync.inlineReady",
+          "group": "2_inline@22"
+        },
+        {
+          "command": "icmeSync.splitList",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "group": "2_sync@4"
+        },
+        {
+          "command": "icmeSync.configure",
+          "group": "3_settings@1",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "icmeSync.rewriteParagraph",
+          "group": "2_sync@2",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "TeX 中英写作助手",
+      "properties": {
+        "icmeSync.provider": {
+          "type": "string",
+          "scope": "machine",
+          "default": "api",
+          "markdownDescription": "[打开来源与 API 配置](command:icmeSync.configure)。可选择 OpenCode Go、兼容 API 或本机 Codex CLI。",
+          "enum": [
+            "api",
+            "codex"
+          ],
+          "order": 0
+        },
+        "icmeSync.apiBaseUrl": {
+          "type": "string",
+          "scope": "machine",
+          "default": "https://opencode.ai/zen/go/v1",
+          "markdownDescription": "OpenAI 兼容 API 基址，自动追加 `/chat/completions`。仅支持 HTTPS 或本机回环 HTTP。更换地址后请使用 [设置或清除当前 API 密钥](command:icmeSync.key)。"
+        },
+        "icmeSync.keySource": {
+          "type": "string",
+          "scope": "machine",
+          "default": "dsh",
+          "markdownDescription": "dsh 仅读取本机 OpenCode Go 订阅并限定官方地址。secret 使用 [VS Code 安全存储](command:icmeSync.key)，按 API 地址区分。",
+          "enum": [
+            "dsh",
+            "secret"
+          ]
+        },
+        "icmeSync.model": {
+          "type": "string",
+          "scope": "machine",
+          "default": "deepseek-v4.1-flash",
+          "markdownDescription": "API 模型。选择 custom 时使用 `icmeSync.customModel`。",
+          "enum": [
+            "deepseek-v4.1-flash",
+            "deepseek-v4.1-flash-fast",
+            "deepseek-v4-pro",
+            "custom"
+          ]
+        },
+        "icmeSync.customModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "markdownDescription": "自定义 API 的完整模型 ID。"
+        },
+        "icmeSync.reasoningEffort": {
+          "type": "string",
+          "scope": "machine",
+          "default": "none",
+          "markdownDescription": "DeepSeek 默认关闭思考。default 沿用服务默认值。自定义非 DeepSeek 模型需支持对应的 reasoning_effort 参数。",
+          "enum": [
+            "none",
+            "low",
+            "high",
+            "max",
+            "default"
+          ]
+        },
+        "icmeSync.codexModel": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "markdownDescription": "Codex CLI 模型 ID，留空使用 CLI 默认模型。"
+        },
+        "icmeSync.codexEffort": {
+          "type": "string",
+          "scope": "machine",
+          "default": "low",
+          "markdownDescription": "仅用于 Codex CLI，取值需与模型兼容。",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        },
+        "icmeSync.contextMode": {
+          "type": "string",
+          "scope": "resource",
+          "default": "full",
+          "enum": [
+            "full",
+            "smart",
+            "quick"
+          ],
+          "enumItemLabels": [
+            "全文模式",
+            "智能模式",
+            "快速模式"
+          ],
+          "enumDescriptions": [
+            "发送当前论文英文正文和中文对照注释，含已引用的 comparison.tex。",
+            "发送标题、摘要、章节标题、所在章节和邻段。",
+            "仅发送目标段落及修改信息。"
+          ],
+          "order": 1,
+          "markdownDescription": "上下文模式。调用模型时仅从英文稿获取中英文内容。全文模式会向所选服务发送当前论文全文。 行内建议仅使用目标段落。"
+        },
+        "icmeSync.preferLocalEdits": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "order": 2,
+          "markdownDescription": "精确替换。能明确匹配的数字、百分比及术语改动优先在本地生成预览，关闭后交给模型。"
+        },
+        "icmeSync.sentenceFirst": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "优先只改动能对应的句子，新增和删除尽量保留其他英文。发送的参考内容由 Context Mode 决定。"
+        },
+        "icmeSync.autoSuggest": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "主动保存（Ctrl+S）时汇总中文注释修改并预览翻译。自动保存和切换窗口不触发。行内建议由 Inline Suggest 单独控制。"
+        },
+        "icmeSync.delay": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 60000,
+          "scope": "resource",
+          "description": "主动保存后等待的毫秒数，默认立即启动。等待时继续编辑会取消此次建议。"
+        },
+        "icmeSync.protectedTerms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "scope": "resource",
+          "default": [],
+          "description": "额外核对的术语。出现次数变化在预览模式中提示，在严格模式中拦截。"
+        },
+        "icmeSync.liveWordCount": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "状态栏实时显示英文全文及当前段落词数。修改后列出改前、改后和净增减，包含未保存编辑，不触发翻译。"
+        },
+        "icmeSync.showWordCount": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "在差异预览中显示英文全文和每个修改段落的前后词数及净增减，写入后在状态栏显示全文统计。使用本机 TeXcount，统计正文、标题和题注。 行内建议显示本段前后词数。"
+        },
+        "icmeSync.showLens": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "光标所在段落上方显示同步入口。"
+        },
+        "icmeSync.syncChinese": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "同步修改中文稿。关闭时只写入英文正文，之后可点「更新中文稿」汇总当前论文的注释改动。开启时预览并确认后同时更新中英文。"
+        },
+        "icmeSync.validationMode": {
+          "type": "string",
+          "enum": [
+            "review",
+            "strict"
+          ],
+          "enumItemLabels": [
+            "预览确认（推荐）",
+            "严格校验"
+          ],
+          "enumDescriptions": [
+            "数字、百分比和术语变化在差异页列出，核对后可以写入。",
+            "按原有规则拦截数字、百分比和保护术语变化，重译摘要时按中文注释核对。"
+          ],
+          "default": "review",
+          "scope": "resource",
+          "description": "选择同步校验方式。两种模式都会拦截公式、引用、命令及文件结构异常。"
+        },
+        "icmeSync.inlineSuggest": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "order": 0,
+          "markdownDescription": "行内英文建议（试用）。在可信工作区修改中文对照注释并停顿后，按当前段落给出英文建议，可用 Tab 接受、Esc 放弃。必要时会在保存前向已配置模型发送目标段落及修改信息。仅更新英文编辑缓冲区，独立于保存翻译。"
+        },
+        "icmeSync.inlineDelay": {
+          "type": "integer",
+          "default": 1500,
+          "minimum": 400,
+          "maximum": 60000,
+          "scope": "window",
+          "order": 1,
+          "description": "修改中文注释后等待多久生成行内建议，单位为毫秒。继续输入会取消过期请求。"
+        }
+      }
+    },
+    "submenus": [
+      {
+        "id": "icmeSync.tools",
+        "label": "TeX 写作工具"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TobuChiri/tex-bilingual-writer.git"
+  },
+  "scripts": {
+    "test": "node test/smoke.js && node test/inlineDiff.js"
+  }
+}
