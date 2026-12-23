@@ -18,7 +18,7 @@ const secretId=base=>'texBilingual.apiKey:'+endpoint(base)
 function dshKey(text){
  // Read only the simple scalar in DSH's refs section. Never evaluate YAML tags.
  const section=text.replace(/^\uFEFF/,'').split(/^refs:\s*$/m)[1]?.split(/^\S/m)[0]
- const match=section?.match(/^  ["']?OPENCODEGO_API_KEY["']?:[ \t]*["']?([a-zA-Z0-9_.-]+)["']?[ \t]*\r?$/m)
+ const match=section?.match(/^  ["']?(?:OPENCODE_GO_API_KEY|OPENCODEGO_API_KEY)["']?:[ \t]*["']?([a-zA-Z0-9_.-]+)["']?[ \t]*\r?$/m)
  return match?.[1]
 }
 async function credentials(opts,secrets){

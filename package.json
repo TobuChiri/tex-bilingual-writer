@@ -3,7 +3,7 @@
   "displayName": "TeX 中英写作助手",
   "description": "按中文对照注释同步或重译英文 LaTeX 段落，支持行内建议、差异确认、词数统计和多种模型来源。",
   "publisher": "tobuchiri",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -558,7 +558,7 @@
     "url": "https://github.com/TobuChiri/tex-bilingual-writer.git"
   },
   "scripts": {
-    "test": "node test/smoke.js && node test/inlineDiff.js"
+    "test": "node test/smoke.js && node test/inlineDiff.js && node test/dshKey.js"
   },
   "keywords": [
     "LaTeX",

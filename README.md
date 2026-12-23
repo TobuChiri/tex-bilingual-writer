@@ -2,7 +2,7 @@
 
 修改英文 LaTeX 稿里的中文对照注释，先预览英文差异，再决定是否写入。支持单句同步、整段重译、行内建议、编号列表、词数统计和 PDF 预览。可以只维护英文稿，需要时再更新中文稿。
 
-**[下载 v3.0.0 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.0/tex-bilingual-writer-3.0.0.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+**[下载 v3.0.1 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.1/tex-bilingual-writer-3.0.1.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
 
 ## 使用效果
 
@@ -51,15 +51,15 @@
 
 > **从 2.x 或更早版本迁移**　3.0 更换了扩展标识。请先在扩展列表中禁用旧版，避免同一文稿出现两套按钮。安装新版后，在「配置默认来源与 API」中重新选择来源。自填密钥需要重新录入，旧版的密钥和同步历史不会自动迁移。需要保留原工作区偏好时，按第 6 节在新设置前缀下重新设置。
 
-1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.0.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
+1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.1.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
 2. 在下载目录打开 PowerShell，执行第一条命令，将结果与校验文件对照。第二条命令用来安装或升级。
 3. 也可以按 `Ctrl+Shift+X`，点扩展视图右上角「…」→「从 VSIX 安装」，选择下载的文件。详见 [VS Code 安装说明](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)。
 4. 保存正在编辑的文件，按 `Ctrl+Shift+P` 或 F1，执行 `Developer: Reload Window`。搜索「TeX 中英写作助手」并核对版本。
 5. 在「文件 → 打开文件夹」中选择可信任的论文目录。首次使用推荐先复制本仓库的 `example` 文件夹，打开其中的 `main.tex`。只打开单个文件时，保存翻译和行内建议可能无法启用。
 
 ```powershell
-Get-FileHash .\tex-bilingual-writer-3.0.0.vsix -Algorithm SHA256
-code --install-extension .\tex-bilingual-writer-3.0.0.vsix --force
+Get-FileHash .\tex-bilingual-writer-3.0.1.vsix -Algorithm SHA256
+code --install-extension .\tex-bilingual-writer-3.0.1.vsix --force
 ```
 
 若终端找不到 `code`，用图形界面安装即可。要使用词数或编译功能，在 VS Code 终端逐项检查所需工具。修改系统 PATH 后请完全退出并重新打开 VS Code。
@@ -71,13 +71,15 @@ pdflatex --version
 xelatex --version
 ```
 
+> **Windows 与 MiKTeX**　MiKTeX 的 `latexmk`、`texcount` 需要可用的 Perl。若版本检查提示找不到 `perl`，请安装 Perl 并让 VS Code 读取到更新后的 PATH，或改用 TeX Live；也可为 LaTeX Workshop 配置直接调用 `xelatex` / `lualatex` 的配方绕开 `latexmk`。没有可用的 `texcount` 时插件仍可安装和翻译，只是不显示词数。
+
 ## 3. 配置默认来源与 API
 
 按 `Ctrl+Shift+P`，搜索 **TeX 中英写作助手 → 配置默认来源与 API**。在英文稿中也可以点右上角的插头图标或从右键「TeX 写作工具」进入。选好来源后，点「仅检查本机配置」，然后点「保存为默认来源」。检查操作不保存、不上传论文、也不验证远程调用权限。
 
 ### A. OpenCode Go · DSH 本机订阅
 
-- 先在新电脑上通过自己的 DSH 客户端完成授权。插件支持当前用户 DSH 凭据文件中 `refs` 下的 `OPENCODEGO_API_KEY` 简单标量。若客户端使用其他存储方式，可改用方案 B。
+- 先在新电脑上通过自己的 DSH 客户端完成授权。插件读取当前用户 DSH 凭据文件中 `refs` 下的 `OPENCODE_GO_API_KEY` 简单标量，同时兼容旧拼写 `OPENCODEGO_API_KEY`。若客户端使用其他存储方式，可改用方案 B。
 - 选择内置的 OpenCode Go 来源。该来源固定使用公开官方地址，运行时从本机读取凭据，不能把订阅密钥转发至自定义地址。
 - 选择订阅实际支持的模型。模型框既可选预置值也可输入 ID。DeepSeek 可先用 `none` 关闭思考。保存后用示例验证。
 - 读取失败时，检查 VS Code 是否运行于已登录 DSH 的同一操作系统账号下。请勿把凭据文件复制进项目。
@@ -170,5 +172,5 @@ We checked 12 images. Each image passed the check.
 
 ```powershell
 npm test
-npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.0.vsix
+npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.1.vsix
 ```
