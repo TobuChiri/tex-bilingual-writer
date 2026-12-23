@@ -2,7 +2,37 @@
 
 修改英文 LaTeX 稿里的中文对照注释，先预览英文差异，再决定是否写入。支持单句同步、整段重译、行内建议、编号列表、词数统计和 PDF 预览。可以只维护英文稿，需要时再更新中文稿。
 
-**[下载 v2.0.0 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v2.0.0/tex-bilingual-writer-2.0.0.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+**[下载 v3.0.0 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.0/tex-bilingual-writer-3.0.0.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+
+## 使用效果
+
+把中文注释中的「每张图像都通过了检查」改成「只有一张图像未通过检查」，点 **同步本段**。先看差异，再选「写入英文」或「放弃」。图中第一句和样本数保持原样，第二句改变了结论。
+
+![中文注释与英文差异示意。保留 We checked 12 images.，将第二句改成 Only one image failed the check.，段落增加 1 词。](docs/preview.png)
+
+*示意图使用仓库自带的虚构示例，合并展示编辑和审阅两个视图。词数由 TeXcount 实测，实际译文随模型变化。*
+
+<details>
+<summary><strong>再看一个例子 · 只改数字，用 Tab 接受行内建议</strong></summary>
+
+在示例的原始版本中开启「行内建议」，把中文里的 12 改成 14，停顿约 1.5 秒。
+
+```tex
+% 中文对照
+% 我们检查了 14 张图像。
+% 每张图像都通过了检查。
+```
+
+```diff
+- We checked 12 images. Each image passed the check.
++ We checked 14 images. Each image passed the check.
+```
+
+此例可在本地精确匹配，无需调用模型。两句仍共 9 词。按 `Tab` 接受，按 `Esc` 放弃，或使用原文上方的段落按钮。
+
+</details>
+
+**[下载插件](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest)** · [安装](#2-安装与升级) · [选择模型](#3-配置默认来源与-api) · [五分钟试用](#4-五分钟试用) · [工作区设置](#6-可选工作区配置)
 
 ## 1. 换电脑需要什么
 
@@ -19,15 +49,17 @@
 
 ## 2. 安装与升级
 
-1. 用有访问权的 GitHub 账号登录，从 Releases 下载 `tex-bilingual-writer-2.0.0.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
+> **从 2.x 或更早版本迁移**　3.0 更换了扩展标识。请先在扩展列表中禁用旧版，避免同一文稿出现两套按钮。安装新版后，在「配置默认来源与 API」中重新选择来源。自填密钥需要重新录入，旧版的密钥和同步历史不会自动迁移。需要保留原工作区偏好时，按第 6 节在新设置前缀下重新设置。
+
+1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.0.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
 2. 在下载目录打开 PowerShell，执行第一条命令，将结果与校验文件对照。第二条命令用来安装或升级。
 3. 也可以按 `Ctrl+Shift+X`，点扩展视图右上角「…」→「从 VSIX 安装」，选择下载的文件。详见 [VS Code 安装说明](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)。
 4. 保存正在编辑的文件，按 `Ctrl+Shift+P` 或 F1，执行 `Developer: Reload Window`。搜索「TeX 中英写作助手」并核对版本。
 5. 在「文件 → 打开文件夹」中选择可信任的论文目录。首次使用推荐先复制本仓库的 `example` 文件夹，打开其中的 `main.tex`。只打开单个文件时，保存翻译和行内建议可能无法启用。
 
 ```powershell
-Get-FileHash .\tex-bilingual-writer-2.0.0.vsix -Algorithm SHA256
-code --install-extension .\tex-bilingual-writer-2.0.0.vsix --force
+Get-FileHash .\tex-bilingual-writer-3.0.0.vsix -Algorithm SHA256
+code --install-extension .\tex-bilingual-writer-3.0.0.vsix --force
 ```
 
 若终端找不到 `code`，用图形界面安装即可。要使用词数或编译功能，在 VS Code 终端逐项检查所需工具。修改系统 PATH 后请完全退出并重新打开 VS Code。
@@ -62,7 +94,7 @@ xelatex --version
 
 先在该电脑登录 CLI，检查 `codex --version` 和 `codex login status`。选择「Codex CLI · 本机登录」，模型 ID 可留空，强度可先用 `low`。本机检查只确认可执行文件能否找到。插件使用临时目录、只读沙箱和结构化输出，要求 CLI 支持 `exec`、`--ignore-user-config`、`--ephemeral` 和 `--output-schema`。旧版参数不兼容时请升级或切换来源。
 
-本机用户设置保存来源、基址及模型等非密钥字段。不要将密钥填进工作区、模型 ID、源码或截图。安装包只带通用适配代码和公开预设，不带个人凭据、登录会话、用户配置或同步历史。为直接升级旧版，扩展内部 ID 保留 `icme-local.icme-codex-sync`，设置前缀仍为 `icmeSync`。
+本机用户设置保存来源、基址及模型等非密钥字段。不要将密钥填进工作区、模型 ID、源码或截图。安装包只带通用适配代码和公开预设，不带个人凭据、登录会话、用户配置或同步历史。新版扩展标识为 `tobuchiri.tex-bilingual-writer`，设置前缀为 `texBilingual`。
 
 ## 4. 五分钟试用
 
@@ -100,17 +132,17 @@ We checked 12 images. Each image passed the check.
 
 ```json
 {
-  "icmeSync.autoSuggest": true,
-  "icmeSync.inlineSuggest": false,
-  "icmeSync.inlineDelay": 1500,
-  "icmeSync.contextMode": "quick",
-  "icmeSync.preferLocalEdits": true,
-  "icmeSync.sentenceFirst": true,
-  "icmeSync.syncChinese": false,
-  "icmeSync.showLens": true,
-  "icmeSync.liveWordCount": true,
-  "icmeSync.showWordCount": true,
-  "icmeSync.validationMode": "review",
+  "texBilingual.autoSuggest": true,
+  "texBilingual.inlineSuggest": false,
+  "texBilingual.inlineDelay": 1500,
+  "texBilingual.contextMode": "quick",
+  "texBilingual.preferLocalEdits": true,
+  "texBilingual.sentenceFirst": true,
+  "texBilingual.syncChinese": false,
+  "texBilingual.showLens": true,
+  "texBilingual.liveWordCount": true,
+  "texBilingual.showWordCount": true,
+  "texBilingual.validationMode": "review",
   "[latex]": { "editor.wordWrap": "on" }
 }
 ```
@@ -125,7 +157,7 @@ We checked 12 images. Each image passed the check.
 
 | 现象 | 检查项 |
 | --- | --- |
-| 没有段落按钮 | 确认文件名、语言模式和工作区信任状态。将光标放在中文或对应英文行，确认 `editor.codeLens` 和 `icmeSync.showLens` 已开启 |
+| 没有段落按钮 | 确认文件名、语言模式和工作区信任状态。将光标放在中文或对应英文行，确认 `editor.codeLens` 和 `texBilingual.showLens` 已开启 |
 | 保存没有反应 | 检查保存翻译开关，主动按 Ctrl+S。仅编辑英文、中文没有变化、正在审阅或改变了段落分组时可用手动同步 |
 | 401、403、429 | 检查基址、密钥、模型权限、额度与频率限制。通过本机检查不代表远程鉴权成功 |
 | 模型返回格式错误 | 确认服务支持 JSON 对象和 Chat Completions。自定义 API 可先把推理强度设为 `default` |
@@ -138,5 +170,5 @@ We checked 12 images. Each image passed the check.
 
 ```powershell
 npm test
-npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-2.0.0.vsix
+npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.0.vsix
 ```

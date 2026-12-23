@@ -14,7 +14,7 @@ function endpoint(input){
   throw Error('请使用 HTTPS 或回环地址，不要在 URL 中包含密钥、查询或片段。')
  return u.href.replace(/\/+$/,'').replace(/\/chat\/completions$/,'')
 }
-const secretId=base=>'icmeSync.apiKey:'+endpoint(base)
+const secretId=base=>'texBilingual.apiKey:'+endpoint(base)
 function dshKey(text){
  // Read only the simple scalar in DSH's refs section. Never evaluate YAML tags.
  const section=text.replace(/^\uFEFF/,'').split(/^refs:\s*$/m)[1]?.split(/^\S/m)[0]

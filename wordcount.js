@@ -21,7 +21,7 @@ function measure(source,signal){
     const num=stdout.match(/^TOTAL=(\d+)\s*$/m)
     if(!num)return reject(Error('TeXcount 输出无法识别'))
     const result={total:Number(num[1]),segments:new Map()}
-    for(const m of stdout.matchAll(/^ICME(\d+)=(\d+)\s*$/gm))
+    for(const m of stdout.matchAll(/^TEXBIL(\d+)=(\d+)\s*$/gm))
      result.segments.set(Number(m[1]),Number(m[2]))
     if(cache.size>=24)cache.delete(cache.keys().next().value)
     cache.set(key,result)
@@ -59,7 +59,7 @@ async function compare(files,file,items,signal){
   const draft=lines.slice()
   for(const row of items){
    if(lines[row.line]!==row.en)throw Error('段落内容已变动')
-   draft[row.line]='%TC:break ICME'+row.line+'\n'+(next?row.nextEn:row.en)+'\n%TC:break rest'
+   draft[row.line]='%TC:break TEXBIL'+row.line+'\n'+(next?row.nextEn:row.en)+'\n%TC:break rest'
   }
   // TeXcount hides a lone subcount. One inline formula creates a zero-word
   // group even for a document consisting of just the edited paragraph.
@@ -85,7 +85,7 @@ async function live(files,file,signal){
   if(!pair&&!prose(source[i]))continue
   const start=pair?.start??i,line=i
   if(prose(source[i]))while(i+1<source.length&&!pairs.has(i+1)&&prose(source[i+1]))i++
-  draft[line]='%TC:break ICME'+line+'\n'+draft[line]
+  draft[line]='%TC:break TEXBIL'+line+'\n'+draft[line]
   draft[i]+='\n%TC:break rest'
   ranges.push({start,line,end:i})
  }

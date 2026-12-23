@@ -21,9 +21,9 @@ function rand(){seed=seed*16807%2147483647;return seed}
 const row=()=>Array.from({length:rand()%40},()=>['a','B','3','%',' ','\\cite{x}',',','😀','b','...'][rand()%10]).join('')
 for(let i=0;i<2000;i++)check(row(),row())
 const c=require('../package.json').contributes
-assert.equal(c.configuration.properties['icmeSync.inlineSuggest'].default,false)
+assert.equal(c.configuration.properties['texBilingual.inlineSuggest'].default,false)
 for(const key of ['tab','escape']){
  const b=c.keybindings.find(row=>row.key===key)
- for(const test of ['icmeSync.inlineReady','!suggestWidgetVisible','!inlineSuggestionVisible','!inSnippetMode','editorTextFocus'])assert(b.when.includes(test))
+ for(const test of ['texBilingual.inlineReady','!suggestWidgetVisible','!inlineSuggestionVisible','!inSnippetMode','editorTextFocus'])assert(b.when.includes(test))
 }
 console.log('PASS: inline change reconstruction, 2000 randomized pairs, shortcut guards')

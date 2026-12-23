@@ -44,7 +44,7 @@ function reference(mode,files,selected){
 // Save one baseline and at most one inverse edit per touched paragraph.
 // A different file, reordered paragraph or manual English change invalidates it.
 function archive(state){
- const id=d=>'icme.delta.'+digest(d.uri.toString())
+ const id=d=>'texBilingual.delta.'+digest(d.uri.toString())
  const cache=new Map()
  function entries(d){
   const k=id(d)

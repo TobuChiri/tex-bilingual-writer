@@ -4,7 +4,7 @@ const {randomUUID}=require('node:crypto')
 const {parse,peerName,pair,validate,formatted,noteLines,useAbstract,facts,location,editDetails}=require('./core')
 const {locate,translate}=require('./codex')
 const w=v.window,ws=v.workspace,cmd=v.commands
-const config=d=>ws.getConfiguration('icmeSync',d.uri)
+const config=d=>ws.getConfiguration('texBilingual',d.uri)
 const eligible=d=>d && ws.isTrusted && d.uri.scheme==='file' && !!peerName(d.fileName)
 const roots=new Map([['main.tex','main.tex'],['chinese.tex','chinese.tex'],['comparison.tex','main.tex'],['comparison_zh.tex','chinese.tex']])
 const rootOf=d=>d?.uri.scheme==='file'&&ws.isTrusted&&roots.get(path.basename(d.fileName))
@@ -41,11 +41,11 @@ const {tracker,project}=require('./chinese')
 const manifest=require('./package.json').contributes.configuration.properties
 // Machine-scoped settings must never be supplied by a manuscript workspace.
 function options(){
- const c=ws.getConfiguration('icmeSync')
+ const c=ws.getConfiguration('texBilingual')
  const result={}
  for(const [name,def] of Object.entries(manifest)){
   if(def.scope!=='machine')continue
-  const k=name.slice('icmeSync.'.length)
+  const k=name.slice('texBilingual.'.length)
   result[k]=c.inspect(k)?.globalValue??def.default
  }
  return result
@@ -53,11 +53,11 @@ function options(){
 const label=o=>o.provider==='codex'?'Codex · '+(o.codexModel||'CLI')+' · '+o.codexEffort:
  (o.model==='custom'?o.customModel:o.model)+' · '+o.reasoningEffort
 async function choose(field){
- const def=manifest['icmeSync.'+field]
+ const def=manifest['texBilingual.'+field]
  return w.showQuickPick(def.enum,{title:def.markdownDescription.split('。')[0],placeHolder:'当前 · '+options()[field]})
 }
 async function setModel(){
- const c=ws.getConfiguration('icmeSync')
+ const c=ws.getConfiguration('texBilingual')
  const model=await choose('model')
  if(!model)return
  let custom
@@ -84,7 +84,7 @@ async function setKey(ctx){
  if(!value)return
  if(!/^[!-~]+$/.test(value))throw Error('密钥中含有无效字符。')
  await ctx.secrets.store(key,value)
- await ws.getConfiguration('icmeSync').update('keySource','secret',v.ConfigurationTarget.Global)
+ await ws.getConfiguration('texBilingual').update('keySource','secret',v.ConfigurationTarget.Global)
  w.setStatusBarMessage('已在 VS Code 安全存储中保存并启用独立密钥。',5000)
 }
 function bundled(){
@@ -110,7 +110,7 @@ function activate(ctx){
   const short=lines[0].length>155?lines[0].slice(0,155)+'…':lines[0]
   void w.showWarningMessage('TeX · '+title+' · '+short,'查看详情','校验设置').then(action=>{
    if(action==='查看详情')output.show(true)
-   if(action==='校验设置')void cmd.executeCommand('workbench.action.openSettings','icmeSync.validationMode')
+   if(action==='校验设置')void cmd.executeCommand('workbench.action.openSettings','texBilingual.validationMode')
   })
  }
  const both=d=>config(d).get('syncChinese',false)
@@ -121,14 +121,14 @@ function activate(ctx){
   const item=w.createStatusBarItem(command,v.StatusBarAlignment.Left,priority)
   Object.assign(item,{name:'TeX · '+(title.replace(/^\$\(.*?\) /,'')||'保存时翻译'),text:title,tooltip,command});add(item);return item
  }
- const yes=status('$(check) 写入双语','只应用预览中列出的更改','icmeSync.accept',400)
- const no=status('$(close) 放弃','保留原文和手动编辑的中文注释','icmeSync.discard',399)
- const mode=status('','仅主动保存时翻译，自动保存不触发。可用 Ctrl+Alt+Y 手动触发。','icmeSync.toggle',393)
- const build=status('$(tools) 编译','','icmeSync.build',397)
- const pdf=status('$(open-preview) 预览 PDF','','icmeSync.pdf',396)
- const sync=status('$(sparkle) 同步','按中文注释同步当前段落或选区，先预览差异','icmeSync.preview',395)
- const chineseButton=status('$(files) 更新中文稿','汇总当前论文中文注释的改动，预览后只写入中文稿，不调用模型','icmeSync.chinese',394.5)
- const settings=status('$(gear) 设置','打开 TeX 中英写作助手设置，点顶部「打开来源与 API 配置」填写密钥或切换模型','icmeSync.settings',394)
+ const yes=status('$(check) 写入双语','只应用预览中列出的更改','texBilingual.accept',400)
+ const no=status('$(close) 放弃','保留原文和手动编辑的中文注释','texBilingual.discard',399)
+ const mode=status('','仅主动保存时翻译，自动保存不触发。可用 Ctrl+Alt+Y 手动触发。','texBilingual.toggle',393)
+ const build=status('$(tools) 编译','','texBilingual.build',397)
+ const pdf=status('$(open-preview) 预览 PDF','','texBilingual.pdf',396)
+ const sync=status('$(sparkle) 同步','按中文注释同步当前段落或选区，先预览差异','texBilingual.preview',395)
+ const chineseButton=status('$(files) 更新中文稿','汇总当前论文中文注释的改动，预览后只写入中文稿，不调用模型','texBilingual.chinese',394.5)
+ const settings=status('$(gear) 设置','打开 TeX 中英写作助手设置，点顶部「打开来源与 API 配置」填写密钥或切换模型','texBilingual.settings',394)
  function update(){
   const d=w.activeTextEditor?.document
   const root=rootOf(d)
@@ -154,10 +154,10 @@ function activate(ctx){
  function clearDelay(key){const t=delays.get(key);if(t)clearTimeout(t.timer);delays.delete(key)}
  function reset(){
   pending=undefined;files.clear();yes.hide();no.hide()
-  void cmd.executeCommand('setContext','icmeSync.pending',false)
+  void cmd.executeCommand('setContext','texBilingual.pending',false)
  }
  function reviewTabs(id){
-  return w.tabGroups.all.flatMap(g=>g.tabs).filter(t=>t.input?.modified?.scheme==='icme-sync'&&t.input.modified.authority===id)
+  return w.tabGroups.all.flatMap(g=>g.tabs).filter(t=>t.input?.modified?.scheme==='tex-bilingual'&&t.input.modified.authority===id)
  }
  async function closeReview(){
   if(!pending)return
@@ -196,8 +196,8 @@ function activate(ctx){
   }
   const scope=editsEn?(editsZh?'双语':'英文'):'中文稿'
   const id=randomUUID()
-  const before=v.Uri.parse('icme-sync://'+id+'/原文.tex')
-  const after=v.Uri.parse('icme-sync://'+id+'/建议.tex')
+  const before=v.Uri.parse('tex-bilingual://'+id+'/原文.tex')
+  const after=v.Uri.parse('tex-bilingual://'+id+'/建议.tex')
   const preamble=[...(total?['% '+total]:[]),...skipped.map(t=>'% 注意　'+t)]
   const wordRows=[]
   function render(next){
@@ -227,7 +227,7 @@ function activate(ctx){
   try{
    await cmd.executeCommand('vscode.diff',before,after,scope+'审阅 · '+path.basename(path.dirname(origin.fileName))+' · '+summary,{preview:false})
    if(pending?.id===id){
-    await cmd.executeCommand('setContext','icmeSync.pending',true)
+    await cmd.executeCommand('setContext','texBilingual.pending',true)
     yes.text=(all.length?'$(warning) 核对并写入':'$(check) 写入')+scope
     yes.show();no.show()
    }
@@ -558,7 +558,7 @@ function activate(ctx){
   if(e.message!=='已取消同步。')notify('未完成操作',[e.message||'未知错误，请重新同步。'],w.activeTextEditor?.document)
   return false
  }
- function register(name,fn){add(cmd.registerCommand('icmeSync.'+name,async(...args)=>{try{return await fn(...args)}catch(e){return report(e)}}))}
+ function register(name,fn){add(cmd.registerCommand('texBilingual.'+name,async(...args)=>{try{return await fn(...args)}catch(e){return report(e)}}))}
  async function workshop(action){
   const editor=w.activeTextEditor,d=editor?.document,root=rootOf(d)
   if(!root)throw Error('请先打开英文稿 main.tex 或中文稿 chinese.tex。')
@@ -583,7 +583,7 @@ function activate(ctx){
  for(const action of ['build','pdf','log'])register(action,()=>workshop(action))
  register('details',()=>output.show(true))
  register('configure',require('./setup').controller(v,ctx,options,()=>locate(bundled())))
- register('settings',()=>cmd.executeCommand('workbench.action.openSettings','@ext:icme-local.icme-codex-sync'))
+ register('settings',()=>cmd.executeCommand('workbench.action.openSettings','@ext:'+ctx.extension.id))
  register('chinese',()=>batchChinese())
  register('chineseAll',()=>batchChinese(true))
  register('toggleChinese',async()=>{
@@ -669,7 +669,7 @@ function activate(ctx){
  const inline=require('./inline').inline(v,{eligible,config,lens,register,baseline,generate,output:details,
   busy:()=>!!(job||pending||writing)})
  add(inline)
- add(ws.registerTextDocumentContentProvider('icme-sync',{provideTextDocumentContent:u=>files.get(u.toString())||''}),
+ add(ws.registerTextDocumentContentProvider('tex-bilingual',{provideTextDocumentContent:u=>files.get(u.toString())||''}),
   v.languages.registerCodeLensProvider({scheme:'file',pattern:'**/{main,comparison}.tex'},{
    onDidChangeCodeLenses:lens.event,
    provideCodeLenses(d){
@@ -679,11 +679,11 @@ function activate(ctx){
     if(!config(d).get('showLens'))return suggestions
     return suggestions.concat(matches(parse(d.getText()),ed.selection.active.line).flatMap(b=>{
       const where=new v.Range(b.start,0,b.start,0)
-      const lenses=[new v.CodeLens(where,{title:'$(sparkle) 同步本段 · 预览差异',command:'icmeSync.preview',arguments:[b.start]})]
+      const lenses=[new v.CodeLens(where,{title:'$(sparkle) 同步本段 · 预览差异',command:'texBilingual.preview',arguments:[b.start]})]
       const layout=lists.detect(b)
-      if(layout)lenses.unshift(new v.CodeLens(where,{title:'$(list-ordered) 拆为编号列表 · '+layout.items.length+' 项',command:'icmeSync.splitList',arguments:[b.start]}))
-      if(!layout&&!b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 重译本段',command:'icmeSync.rewriteParagraph',arguments:[b.start]}))
-      if(b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 按中文重译摘要',command:'icmeSync.rewriteAbstract'}))
+      if(layout)lenses.unshift(new v.CodeLens(where,{title:'$(list-ordered) 拆为编号列表 · '+layout.items.length+' 项',command:'texBilingual.splitList',arguments:[b.start]}))
+      if(!layout&&!b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 重译本段',command:'texBilingual.rewriteParagraph',arguments:[b.start]}))
+      if(b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 按中文重译摘要',command:'texBilingual.rewriteAbstract'}))
       return lenses
     }))
    }

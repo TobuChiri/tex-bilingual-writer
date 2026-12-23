@@ -7,7 +7,7 @@ const format=n=>n===undefined?'—':n.toLocaleString('en-US')
 // and waits for a short pause. No file writes or translation calls here.
 function liveStatus(v,eligible,config,readFiles,review){
  const w=v.window,ws=v.workspace
- const bar=w.createStatusBarItem('icmeSync.liveWords',v.StatusBarAlignment.Left,398)
+ const bar=w.createStatusBarItem('texBilingual.liveWords',v.StatusBarAlignment.Left,398)
  bar.name='TeX · 英文实时词数'
  let doc,counts,timer,controller,revision=0,watcher
  const sessions=new WeakMap(),manual=new WeakSet()
@@ -51,7 +51,7 @@ function liveStatus(v,eligible,config,readFiles,review){
  }
  function inReview(editor){
   const uri=editor?.document.uri,p=review()
-  return uri?.scheme==='icme-sync'&&uri.authority===p?.id&&p.wordRows.some(r=>r.words)&&config(p.origin).get('liveWordCount',true)
+  return uri?.scheme==='tex-bilingual'&&uri.authority===p?.id&&p.wordRows.some(r=>r.words)&&config(p.origin).get('liveWordCount',true)
  }
  function drawReview(editor){
   const p=review(),rows=p.wordRows
@@ -124,7 +124,7 @@ function liveStatus(v,eligible,config,readFiles,review){
  const subscriptions=[
   w.onDidChangeActiveTextEditor(select),
   w.onDidChangeTextEditorSelection(e=>{if(e.textEditor===w.activeTextEditor)draw()}),
-  ws.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('icmeSync.liveWordCount'))select()}),
+  ws.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('texBilingual.liveWordCount'))select()}),
   ws.onWillSaveTextDocument(e=>{
    if(e.reason===v.TextDocumentSaveReason.Manual&&sessions.has(e.document))manual.add(e.document)
    else manual.delete(e.document)

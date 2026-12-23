@@ -2,7 +2,7 @@
 const {randomBytes}=require('node:crypto')
 const api=require('./api')
 const props=require('./package.json').contributes.configuration.properties
-const field=k=>props['icmeSync.'+k]
+const field=k=>props['texBilingual.'+k]
 const choices=k=>field(k).enum
 const option=(k,value)=>{
  if(!choices(k).includes(value))throw Error('请选择有效的推理强度。')
@@ -40,7 +40,7 @@ function controller(v,ctx,options,locate){
  let panel
  return ()=>{
   if(panel){panel.reveal();return}
-  const p=panel=v.window.createWebviewPanel('icmeSync.source','TeX · 来源与 API',v.ViewColumn.Active,
+  const p=panel=v.window.createWebviewPanel('texBilingual.source','TeX · 来源与 API',v.ViewColumn.Active,
     {enableScripts:true,localResourceRoots:[]})
   const web=p.webview
   let busy=false
@@ -57,7 +57,7 @@ function controller(v,ctx,options,locate){
    if(!['save','check'].includes(m.type))return
    busy=true
    try{
-    const message=await configure(m,ctx.secrets,locate,(k,x)=>v.workspace.getConfiguration('icmeSync').update(k,x,v.ConfigurationTarget.Global))
+    const message=await configure(m,ctx.secrets,locate,(k,x)=>v.workspace.getConfiguration('texBilingual').update(k,x,v.ConfigurationTarget.Global))
     if(panel===p)await web.postMessage({message,saved:m.type==='save'})
    }catch(e){
     const message=/^(请|无法读取 DSH|找不到 Codex|密钥|DSH )/.test(e.message)?e.message:'配置未完成。请检查本机用户设置和安全存储权限。'

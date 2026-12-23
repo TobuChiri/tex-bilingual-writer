@@ -36,7 +36,7 @@ function project(b,terms=[]){
 
 // Store only fingerprints, never manuscript text. An entry is acknowledged on Chinese save.
 function tracker(state){
- const key=d=>'icme.zh.pending.'+digest(d.uri.toString())
+ const key=d=>'texBilingual.zh.pending.'+digest(d.uri.toString())
  const cache=new Map()
  function entries(d){
   const k=key(d)

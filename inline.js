@@ -10,7 +10,7 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
  const enabled=d=>eligible(d)&&!!ws.getWorkspaceFolder(d.uri)&&config(d).get('inlineSuggest',false)
  const mark=w.createTextEditorDecorationType({rangeBehavior:v.DecorationRangeBehavior.ClosedClosed,
   backgroundColor:new v.ThemeColor('diffEditor.removedTextBackground')})
- const status=w.createStatusBarItem('icmeSync.inline',v.StatusBarAlignment.Left,397.5)
+ const status=w.createStatusBarItem('texBilingual.inline',v.StatusBarAlignment.Left,397.5)
  status.name='TeX · 行内英文建议'
  const queue=new WeakMap(),accepted=new WeakMap(),cache=new WeakMap()
  let current,timer,ready=false,token=0
@@ -19,16 +19,16 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
  function refresh(){
   const d=w.activeTextEditor?.document
   const next=!!current?.answer
-  if(ready!==next){ready=next;void commands.executeCommand('setContext','icmeSync.inlineReady',ready)}
+  if(ready!==next){ready=next;void commands.executeCommand('setContext','texBilingual.inlineReady',ready)}
   lens.fire()
   if(!enabled(d)){status.hide();return}
-  status.command='icmeSync.toggleInline'
+  status.command='texBilingual.toggleInline'
   status.text='$(lightbulb) 行内开'
   status.tooltip='TeX 行内英文建议已开启，点击关闭。右键「TeX 写作工具」可立即重试。'
   if(current?.error){
    status.text='$(warning) 行内详情'
    status.tooltip=current.error
-   status.command='icmeSync.details'
+   status.command='texBilingual.details'
   }else if(next){
    status.text='$(lightbulb) 行内开'
    status.tooltip='点击关闭行内建议。\n\n'+current.hint
@@ -73,7 +73,7 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
   const p=current
   if(!p||p.ed.document!==d||!p.started)return []
   const where=new v.Range(p.b.line,0,p.b.line,0)
-  const link=(title,command,tooltip)=>new v.CodeLens(where,{title,command:'icmeSync.'+command,tooltip,arguments:[p.id]})
+  const link=(title,command,tooltip)=>new v.CodeLens(where,{title,command:'texBilingual.'+command,tooltip,arguments:[p.id]})
   if(p.error)return [link('$(warning) 行内建议 · 查看详情','details',p.error),link('重试','inlineNow')]
   if(!p.answer)return [link('$(sync~spin) TeX 行内翻译中 · 取消','rejectInline')]
   const b=p.answer
@@ -192,7 +192,7 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
   const d=w.activeTextEditor?.document
   if(!eligible(d)||!ws.getWorkspaceFolder(d.uri))throw Error('请在论文工作区打开英文稿。')
   const on=!enabled(d)
-  await ws.getConfiguration('icmeSync').update('inlineSuggest',on,v.ConfigurationTarget.Workspace)
+  await ws.getConfiguration('texBilingual').update('inlineSuggest',on,v.ConfigurationTarget.Workspace)
   w.setStatusBarMessage('TeX · 行内建议已'+(on?'开启':'关闭')+'，保存翻译设置不变',4000)
   return on
  })
@@ -201,7 +201,7 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
   w.onDidChangeTextEditorSelection(e=>selection(e.textEditor)),
   w.onDidChangeActiveTextEditor(ed=>{clear();if(ed)selection(ed)}),
   ws.onDidChangeConfiguration(e=>{
-   if(e.affectsConfiguration('icmeSync')){
+   if(e.affectsConfiguration('texBilingual')){
     for(const d of ws.textDocuments)queue.delete(d)
     clear()
    }
