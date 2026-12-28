@@ -2,7 +2,9 @@
 
 修改英文 LaTeX 稿里的中文对照注释，先预览英文差异，再决定是否写入。支持单句同步、整段重译、行内建议、编号列表、词数统计和 PDF 预览。可以只维护英文稿，需要时再更新中文稿。
 
-**[下载 v3.0.3 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.0.3/tex-bilingual-writer-3.0.3.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+**[下载 v3.2.0 安装包](https://github.com/TobuChiri/tex-bilingual-writer/releases/download/v3.2.0/tex-bilingual-writer-3.2.0.vsix)**　·　[版本与校验文件](https://github.com/TobuChiri/tex-bilingual-writer/releases)　·　[英文示例](example/main.tex)　·　[中文示例](example/chinese.tex)
+
+**3.2 新功能**　从底部「写作工具」或编辑器右上角的书本图标打开[本地写作工具](#本地写作工具)。在英文差异页点「逐段审阅」选择要写入的段落。还可以[双击正文定位 PDF](#双击正文定位-pdf)，保存命名版本、管理批注、编辑图表、比较两版 PDF，并在本地验证和导出投稿副本。
 
 ## 使用效果
 
@@ -34,6 +36,7 @@
 | AI 翻译 | 以下三种来源任选一种：通过当前用户的 DSH 凭据使用的 OpenCode Go 订阅、OpenAI 兼容 API，或已登录的 Codex CLI |
 | 词数统计 | `texcount` 可直接运行。缺少时不影响安装、翻译和同步，只是不显示词数 |
 | 编译与 PDF 预览 | [LaTeX Workshop](https://marketplace.visualstudio.com/items?itemName=James-Yu.latex-workshop) 和 TeX 发行版。推荐 TeX Live，并确保 `latexmk`、`pdflatex`、`xelatex` 及稿件所需宏包可用 |
+| PDF 比较和投稿验证 | PDF 信息和渲染需要 `pdfinfo`、`pdftoppm`。投稿验证还需 `latexmk` 和相应 TeX 引擎 |
 | 编译自带示例 | 中文示例需要 XeLaTeX、ctexart 和可用的中文字体；英文示例使用 pdfLaTeX |
 | 从源码打包 | Node.js 22、npm 和 `@vscode/vsce`。仅安装 VSIX 时无需单独安装 Node.js、Python、Git 或 CUDA |
 
@@ -43,15 +46,15 @@
 
 > **从 2.x 或更早版本迁移**　3.0 更换了扩展标识。请先在扩展列表中禁用旧版，避免同一文稿出现两套按钮。安装新版后，在「配置默认来源与 API」中重新选择来源。自填密钥需要重新录入，旧版的密钥和同步历史不会自动迁移。需要保留原工作区偏好时，按第 6 节在新设置前缀下重新设置。
 
-1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.0.3.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
+1. 从 [GitHub Releases](https://github.com/TobuChiri/tex-bilingual-writer/releases/latest) 下载 `tex-bilingual-writer-3.2.0.vsix` 和 `SHA256SUMS.txt`。需要示例时可下载 Source code 压缩包并解压。
 2. 在下载目录打开 PowerShell，执行第一条命令，将结果与校验文件对照。第二条命令用来安装或升级。
 3. 也可以按 `Ctrl+Shift+X`，点扩展视图右上角「…」→「从 VSIX 安装」，选择下载的文件。详见 [VS Code 安装说明](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace)。
 4. 保存正在编辑的文件，按 `Ctrl+Shift+P` 或 F1，执行 `Developer: Reload Window`。搜索「TeX 中英写作助手」并核对版本。
 5. 在「文件 → 打开文件夹」中选择可信任的论文目录。首次使用推荐先复制本仓库的 `example` 文件夹，打开其中的 `main.tex`。只打开单个文件时，保存翻译和行内建议可能无法启用。
 
 ```powershell
-Get-FileHash .\tex-bilingual-writer-3.0.3.vsix -Algorithm SHA256
-code --install-extension .\tex-bilingual-writer-3.0.3.vsix --force
+Get-FileHash .\tex-bilingual-writer-3.2.0.vsix -Algorithm SHA256
+code --install-extension .\tex-bilingual-writer-3.2.0.vsix --force
 ```
 
 若终端找不到 `code`，用图形界面安装即可。要使用词数或编译功能，在 VS Code 终端逐项检查所需工具。修改系统 PATH 后请完全退出并重新打开 VS Code。
@@ -120,6 +123,35 @@ We checked 12 images. Each image passed the check.
 | 查看词数 | 底部显示全文和当前英文段落的词数，差异页可比较改前与改后。使用本地 TeXcount，包含正文、标题和题注 |
 | 更新中文稿 | 默认关闭联动。点击「更新中文稿」汇总改动并确认后写入。行内建议只修改英文 |
 
+### 双击正文定位 PDF
+
+编译时启用 `-synctex=1`，再用 LaTeX Workshop 把对应 PDF 打开在另一栏。在 `main.tex` 或 `chinese.tex` 中双击正文单词或汉字，预览会跳到相应位置，左侧仍保留选词。两个对照表子文件也可定位到各自主稿。设置里搜索 `texBilingual.doubleClickToPdf` 可随时关闭。
+
+助手根据鼠标选词判断双击，快速拖动恰好选中一个词时也可能触发。注释和键盘选词不会触发。定位依据上次编译生成的 `.synctex.gz`，长段落或公式可能只定位到附近。若大幅改动过正文，请先重新编译。反向跳转可将 `latex-workshop.view.pdf.internal.synctex.keybinding` 设为 `double-click`。
+
+## 本地写作工具
+
+打开受信任的本地论文目录，在 `main.tex`、`chinese.tex` 或对应的 `comparison.tex`、`comparison_zh.tex` 中点击底部「写作工具」。窗口较窄时也可点编辑器右上方的书本图标，或在命令面板搜索「TeX 中英写作助手」。选择文稿后再操作，图表编辑也支持其他本地 TeX 文件。
+
+| 想做什么 | 入口和操作 |
+| --- | --- |
+| 批量采纳翻译 | 在差异页点「逐段审阅」。先勾选要保留的段落，确认后看到新的差异和词数，再点「写入」。未选项不会修改原文。普通英文建议可以手改，也可以重译其中几段并给出本次要求。 |
+| 直接改英文 | 选中正文，右键「AI 修改选中的英文」，选择润色、精简、解释、语法或自定义。最多 8 个正文行。选中完整对照段落可选同时重写上方中文注释，独立中文稿保持不变。按选区修改时只发送选中的英文片段与要求，逐段重译则发送所选原文、中文注释及上次建议。两者使用现有模型配置，先预览再决定。 |
+| 留下修改意见 | 右键「添加批注或待办」。在「批注与待办清单」中定位、回复、改类别、重新关联或解决。定位精确时可选择把批注作为英文修改要求，确认发送前请检查选区和要求。 |
+| 保存里程碑 | 「保存命名版本」记录磁盘上的本地源码和识别到的图片，可选保留当前编译的 PDF。请先保存、编译，检查快照清单。通过「历史版本与恢复」对比、恢复当前文件或某一对照段，或导出到新目录。恢复前先保存当前编辑，确认差异后自动留下恢复前版本。 |
+| 核对全文 | 「检查全文一致性与文献」在本地扫描主稿及可识别依赖，点击条目跳转。关注中英文数字、术语变体、缩写、常见指标、交叉引用和文献。数字检查采用规则，公式、文字数字、宏和不同实验条件都可能导致漏报或误报。 |
+| 查找文献 | 「搜索本稿或本地库并插入引用」可按键、标题、作者或已有 DOI 检索。支持本稿 BibTeX 和手写 bibitem。可选择 Zotero 自动导出的本地 .bib，使用时重新读取。外部文献仅导入有 .bib 的稿件，确认后附加到第一个文献库，并插入引用。只连接可信的库，可随时断开。 |
+| 图表 | 「可视化编辑或插入表格」支持从表格软件粘贴、新建三线表，或在现有简单表内编辑同尺寸数据。合并单元格、跨行和复杂宏保留源码编辑。图片可从按钮插入，也可在正文空白行拖入本机 PDF/PNG/JPEG 或粘贴 PNG/JPEG。新建图片需 graphicx，三线表需 booktabs。图片管理提供缩略图、标签和引用位置，宏引用需人工核对。 |
+| 编译与对比 | 支持公式预览、打开大纲、清理缓存重编译、无图草稿和 PDF 对比。草稿在 `preview-vscode/draft` 下生成，用边框占位。标准稿使用 pdfLaTeX，中文稿使用 XeLaTeX。对比时先选旧版，再选新版。着色显示像素差异，排版变化也会着色。 |
+| 准备投稿 | 「投稿前检查」读取上次编译产物，列出页数、引用、批注、常见警告及依赖信息。「验证并导出投稿 ZIP」只处理副本，清理 TeX 注释，按依赖清单独立编译，可附 PDF。不会自动投递。请核对图片、PDF 元数据及文件清单。整份 .bib 会被保留，部分隐私字段会阻止打包。 |
+
+### 本地数据与设置
+
+- 自动历史为源码版本。默认合并 5 分钟内连续保存，最多 60 个自动版本且限制自动快照总容量。命名版本和恢复前保护版本长期保留。历史、批注和快照文件存放在 VS Code 扩展本地存储 `globalStorage/<扩展标识>/papers` 下，按项目目录区分。换目录或换扩展标识后不会自动关联。重要版本请另行导出备份。
+- 在设置中搜索 `texBilingual`。可分别调整 `showWorkbench`、`autoHistory`、`historyInterval`、`historyLimit`、`showTaskHints`、`localGrammar`、`imageDrop`、`doubleClickToPdf`。其余工具按需运行。`pageLimit` 默认 0，仅在投稿相关操作中检查，不干预平时翻译和保存。
+- 建议安装 Code Spell Checker 和 LaTeX Workshop。内置英文提示仅覆盖部分常见规则。可在工作区开启 `latex-workshop.linting.chktex.enabled`、`latex-workshop.view.outline.sync.viewer`，按需要配置 CSpell 的专业词汇与忽略规则。草稿和投稿验证需要在 PATH 中找到 `latexmk`、相关 TeX 引擎；PDF 工具需要 `pdfinfo` 和 `pdftoppm`。请只编译可信的项目。
+- 自动历史、批注、文献检索、图表、规则检查和打包均在本地处理。原有保存翻译和行内建议仍由各自开关控制。如需完全离线，请关闭自动翻译、行内建议，避免调用联网模型。
+
 ## 6. 可选工作区配置
 
 插件初始设置为手动同步、行内关闭、独立中文稿联动关闭、`full` 上下文。下面这份可选设置改为主动保存翻译和 `quick` 上下文，可合并到工作区设置 JSON。想同时使用行内建议时将 `inlineSuggest` 设为 `true`。多根工作区的行内开关和延迟请写入 `.code-workspace` 的 `settings` 中。
@@ -133,6 +165,9 @@ We checked 12 images. Each image passed the check.
   "texBilingual.preferLocalEdits": true,
   "texBilingual.sentenceFirst": true,
   "texBilingual.syncChinese": false,
+  "texBilingual.doubleClickToPdf": true,
+  "texBilingual.autoHistory": true,
+  "texBilingual.pageLimit": 0,
   "texBilingual.showLens": true,
   "texBilingual.liveWordCount": true,
   "texBilingual.showWordCount": true,
@@ -160,9 +195,9 @@ We checked 12 images. Each image passed the check.
 
 ## 8. 从源码测试与打包
 
-以下命令在仓库根目录运行。测试用例使用虚构内容和内存中的临时值，不需要真实密钥。VSIX 包含运行代码、插件清单和说明文档；示例与测试保留在源码仓库中。
+以下命令在仓库根目录运行。测试用例使用虚构内容和内存中的临时值，不需要真实密钥。VSIX 包含运行代码、插件清单、说明文档和两张示例动图。示例源码与测试保留在源码仓库中。
 
 ```powershell
 npm test
-npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.0.3.vsix
+npx --yes @vscode/vsce@3.9.2 package --no-dependencies --allow-missing-repository --skip-license --out tex-bilingual-writer-3.2.0.vsix
 ```

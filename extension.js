@@ -122,6 +122,8 @@ function activate(ctx){
   Object.assign(item,{name:'TeX · '+(title.replace(/^\$\(.*?\) /,'')||'保存时翻译'),text:title,tooltip,command});add(item);return item
  }
  const yes=status('$(check) 写入双语','只应用预览中列出的更改','texBilingual.accept',400)
+ const pickRows=status('$(checklist) 逐段审阅','选择保留哪些段落，手动修改或重译英文建议','texBilingual.reviewItems',401)
+ const desk=status('$(library) 写作工具','历史、待办、图表、文献与投稿检查','texBilingual.workbench',398)
  const no=status('$(close) 放弃','保留原文和手动编辑的中文注释','texBilingual.discard',399)
  const mode=status('','仅主动保存时翻译，自动保存不触发。可用 Ctrl+Alt+Y 手动触发。','texBilingual.toggle',393)
  const build=status('$(tools) 编译','','texBilingual.build',397)
@@ -133,10 +135,12 @@ function activate(ctx){
   const d=w.activeTextEditor?.document
   const root=rootOf(d)
   if(root){
+   if(config(d).get('showWorkbench',true))desk.show()
+   else desk.hide()
    build.tooltip='用 LaTeX Workshop 保存并编译 '+root+'，详见右键菜单中的编译日志'
    pdf.tooltip='在侧边预览 '+root.replace('.tex','.pdf')+'，首次使用请先编译'
    build.show();pdf.show();settings.show();chineseButton.show()
-  }else{build.hide();pdf.hide();settings.hide();chineseButton.hide()}
+  }else{build.hide();pdf.hide();settings.hide();chineseButton.hide();desk.hide()}
   if(eligible(d)){
    sync.text=both(d)?'$(sparkle) 同步双语':'$(sparkle) 同步英文'
    sync.tooltip='当前上下文 · '+modes[contextMode(d)]+'。底部设置中搜索 Context Mode 可切换。'
@@ -153,7 +157,7 @@ function activate(ctx){
  const remember=d=>{if(eligible(d))snapshots.set(d.uri.toString(),parse(d.getText()))}
  function clearDelay(key){const t=delays.get(key);if(t)clearTimeout(t.timer);delays.delete(key)}
  function reset(){
-  pending=undefined;files.clear();yes.hide();no.hide()
+  pending=undefined;files.clear();yes.hide();no.hide();pickRows.hide()
   void cmd.executeCommand('setContext','texBilingual.pending',false)
  }
  function reviewTabs(id){
@@ -184,7 +188,7 @@ function activate(ctx){
   const invalid=changed()
   if(invalid)throw Error(invalid+'，已放弃旧建议。请在目标段落重新同步。')
   const changes=groups.flatMap(g=>g.items.map(b=>({g,b})))
-  const editsEn=changes.some(({b})=>b.en!==b.nextEn)
+  const editsEn=changes.some(({b})=>b.en!==b.nextEn||b.selectionEdit)
   const editsZh=changes.some(({b})=>b.zh!==b.nextZh)
   const skipped=Array.isArray(warning)?warning:warning?[warning]:[]
   const flags=[...new Set(changes.flatMap(({b})=>b.warnings||[]))]
@@ -220,7 +224,7 @@ function activate(ctx){
    return [...preamble,...sections].join('\n\n')
   }
   files.set(before.toString(),render(false));files.set(after.toString(),render(true))
-  pending={id,groups,changed,origin,batch,scope,total,wordRows}
+  pending={id,groups,changed,origin,batch,scope,total,wordRows,warning}
   if(skipped.length)notify('已保留可用建议',all,origin)
   else if(flags.length)details('待核对，确认前不会写入',flags,origin)
   else details('本次预览没有校验提示',[],origin)
@@ -230,6 +234,7 @@ function activate(ctx){
     await cmd.executeCommand('setContext','texBilingual.pending',true)
     yes.text=(all.length?'$(warning) 核对并写入':'$(check) 写入')+scope
     yes.show();no.show()
+    if(changes.length>1||changes.some(({b})=>!b.blockEdit&&b.en!==b.nextEn))pickRows.show()
    }
    return true
   }catch(e){reset();throw e}
@@ -485,6 +490,7 @@ function activate(ctx){
   }finally{job=undefined}
  }
  async function apply(){
+  if(job)throw Error('请等待当前操作完成。')
   if(!pending||writing)throw Error('当前没有可写入的建议。')
   const {id,groups,changed,origin,batch,scope,total}=pending
   if(!reviewTabs(id).some(t=>t.isActive&&t.group.isActive))throw Error('请先切回审阅页。')
@@ -522,7 +528,7 @@ function activate(ctx){
     const previous=snapshots.get(d.uri.toString())
     remember(d)
     if(items.some(b=>b.blockEdit)){
-     history.delete(d.uri.toString())
+     if(items.some(b=>!b.selectionEdit))history.delete(d.uri.toString())
      if(previous)await ledger.saved(d,previous,snapshots.get(d.uri.toString()))
     }else liveBar.accepted(d,items)
    }
@@ -539,6 +545,10 @@ function activate(ctx){
      }
     }
     const acknowledged=items.filter(b=>!b.skipChinese).flatMap(b=>{
+     if(b.selectionEdit){
+      const row=snapshots.get(key)?.[b.index]
+      return b.updatedNote&&row?[{...row,index:b.index}]:[]
+     }
      if(!b.blockEdit||b.blockEdit.zh)return b.legacyList||[b]
      const all=snapshots.get(key)||[]
      return all.slice(b.index,b.index+parse(b.blockEdit.next).length).map((row,i)=>({...row,index:b.index+i}))
@@ -744,6 +754,21 @@ function activate(ctx){
   }),{dispose(){job?.abort();for(const key of delays.keys())clearDelay(key)}})
  const liveBar=require('./liveStatus').liveStatus(v,eligible,config,d=>manuscriptFiles(d,[],watch),()=>pending)
  add(liveBar)
+ add(require('./forwardSync').forwardSync(v,rootOf,config,output))
+ const env={v,ctx,register,config,rootOf,output,eligible,prefix:'texBilingual',active,options,bundled,label,watch,showReview,closeReview,current:()=>pending,manuscriptFiles,
+  async runTask(d,fn,expected){
+   if(job||writing||pending!==expected)throw Error('已有处理中的任务，或审阅状态已变化。')
+   inline.stop(d);clearDelay(d.uri.toString())
+   const controller=job=new AbortController()
+   try{return await fn(controller)}finally{job=undefined}
+  }}
+ const archivePanel=require('./historyPanel').install(env)
+ add(archivePanel)
+ env.countTasks=archivePanel.countTasks
+ for(const name of ['author','checks','media','submission','workbench']){
+  const resource=require('./'+name).install(env)
+  if(resource)add(resource)
+ }
  ws.textDocuments.forEach(remember);update()
  return {get wordCountText(){return liveBar.text},get inlineState(){return inline.state}}
 }

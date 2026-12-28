@@ -44,7 +44,11 @@ function buildPrompt(items,terms=[],reference){
   return prompt
 }
 function translate(items,terms=[],bundled,signal,options={}){
-  const exe=locate(bundled), prompt=buildPrompt(items,terms,options.reference)
+  return request(buildPrompt(items,terms,options.reference),bundled,signal,options)
+    .then(rows=>require('./sentences').verify(items,rows,terms))
+}
+function request(prompt,bundled,signal,options={}){
+  const exe=locate(bundled)
   const effort=options.codexEffort||'low'
   if(!['none','low','medium','high','xhigh'].includes(effort))throw Error('无效的 Codex 推理强度。')
   const args=['-a','never','exec','--skip-git-repo-check','--ignore-user-config','--ephemeral','--sandbox','read-only','--color','never',
@@ -82,10 +86,10 @@ function translate(items,terms=[],bundled,signal,options={}){
         /usage limit|quota|429/i.test(err)?'Codex 额度暂不可用，请稍后重试。':'Codex 执行失败（'+code+'）。请检查网络、Codex 登录及 CLI 版本。'))
       try{
         const rows=JSON.parse(out.trim()).items
-        finish(null,require('./sentences').verify(items,rows,terms))
+        finish(null,rows)
       }catch(e){finish(e instanceof SyntaxError?Error('Codex 没有返回可解析的段落。'):e)}
     })
     child.stdin.end(prompt,'utf8')
   })
 }
-module.exports={translate,locate,buildPrompt}
+module.exports={translate,locate,buildPrompt,request}

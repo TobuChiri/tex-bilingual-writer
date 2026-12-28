@@ -1,9 +1,9 @@
 {
   "name": "tex-bilingual-writer",
   "displayName": "TeX 中英写作助手",
-  "description": "按中文对照注释同步或重译英文 LaTeX 段落，支持行内建议、差异确认、词数统计和多种模型来源。",
+  "description": "同步中文注释与英文 LaTeX 正文，逐段审阅或重译。提供本地版本历史、批注、图表编辑、PDF 对比与投稿检查。",
   "publisher": "tobuchiri",
-  "version": "3.0.3",
+  "version": "3.2.0",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -175,6 +175,114 @@
         "category": "TeX 中英写作助手",
         "icon": "$(refresh)",
         "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.workbench",
+        "title": "写作工具",
+        "category": "TeX 中英写作助手",
+        "icon": "$(library)"
+      },
+      {
+        "command": "texBilingual.reviewItems",
+        "title": "逐段审阅、修改与重译",
+        "category": "TeX 中英写作助手",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "texBilingual.editEnglish",
+        "title": "AI 修改选中的英文",
+        "category": "TeX 中英写作助手",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "texBilingual.consistency",
+        "title": "检查全文一致性与文献",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.snapshot",
+        "title": "保存命名版本",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.history",
+        "title": "历史版本与恢复",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.comment",
+        "title": "添加批注或待办",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.tasks",
+        "title": "批注与待办清单",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.table",
+        "title": "可视化编辑或插入表格",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.figure",
+        "title": "插入图片",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.figures",
+        "title": "图片管理与引用位置",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.citeLocal",
+        "title": "搜索本稿或本地库并插入引用",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.connectBib",
+        "title": "连接 Zotero 导出的本地 BibTeX 文件",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.unlinkBib",
+        "title": "断开本地文献库",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.preflight",
+        "title": "投稿前检查",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.packagePaper",
+        "title": "验证并导出投稿 ZIP",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.pdfCompare",
+        "title": "对比两个 PDF",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.draft",
+        "title": "生成无图草稿 PDF",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.rebuild",
+        "title": "清理缓存并重新编译",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.mathPanel",
+        "title": "打开公式预览面板",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.outline",
+        "title": "打开文档大纲",
+        "category": "TeX 中英写作助手"
       }
     ],
     "keybindings": [
@@ -206,6 +314,21 @@
           "submenu": "texBilingual.tools",
           "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
           "group": "navigation@8"
+        },
+        {
+          "command": "texBilingual.editEnglish",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && editorHasSelection",
+          "group": "navigation@5"
+        },
+        {
+          "command": "texBilingual.comment",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@6"
+        },
+        {
+          "command": "texBilingual.table",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "navigation@7"
         }
       ],
       "editor/title": [
@@ -238,6 +361,16 @@
           "command": "texBilingual.configure",
           "group": "navigation@4",
           "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "texBilingual.reviewItems",
+          "when": "resourceScheme == tex-bilingual && texBilingual.pending",
+          "group": "navigation@0"
+        },
+        {
+          "command": "texBilingual.workbench",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "group": "navigation@0"
         }
       ],
       "texBilingual.tools": [
@@ -345,6 +478,87 @@
           "command": "texBilingual.rewriteParagraph",
           "group": "2_sync@2",
           "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        },
+        {
+          "command": "texBilingual.workbench",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.editEnglish",
+          "group": "4_write",
+          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && editorHasSelection"
+        },
+        {
+          "command": "texBilingual.consistency",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.snapshot",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.history",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.comment",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.tasks",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.table",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.figure",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.figures",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.citeLocal",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.connectBib",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.unlinkBib",
+          "group": "5_media"
+        },
+        {
+          "command": "texBilingual.preflight",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.packagePaper",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.pdfCompare",
+          "group": "4_write"
+        },
+        {
+          "command": "texBilingual.draft",
+          "group": "6_preview"
+        },
+        {
+          "command": "texBilingual.rebuild",
+          "group": "6_preview"
+        },
+        {
+          "command": "texBilingual.mathPanel",
+          "group": "6_preview"
+        },
+        {
+          "command": "texBilingual.outline",
+          "group": "6_preview"
         }
       ]
     },
@@ -486,6 +700,12 @@
           "default": [],
           "description": "额外核对的术语。出现次数变化在预览模式中提示，在严格模式中拦截。"
         },
+        "texBilingual.doubleClickToPdf": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "双击 TeX 正文选词时，让另一栏已显示的 LaTeX Workshop 预览跳到对应位置。保留选词，忽略注释，不触发编译或翻译。"
+        },
         "texBilingual.liveWordCount": {
           "type": "boolean",
           "default": true,
@@ -543,6 +763,60 @@
           "scope": "window",
           "order": 1,
           "description": "修改中文注释后等待多久生成行内建议，单位为毫秒。继续输入会取消过期请求。"
+        },
+        "texBilingual.showWorkbench": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "在状态栏显示写作工具菜单。"
+        },
+        "texBilingual.autoHistory": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "打开和保存受支持的本地稿件时记录本地版本，不上传。"
+        },
+        "texBilingual.historyInterval": {
+          "type": "integer",
+          "scope": "resource",
+          "default": 5,
+          "description": "自动版本合并间隔（分钟），0 表示不合并。",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "texBilingual.historyLimit": {
+          "type": "integer",
+          "scope": "resource",
+          "default": 60,
+          "description": "每篇论文保留的自动版本数量上限，不含命名版本。",
+          "minimum": 10,
+          "maximum": 500
+        },
+        "texBilingual.showTaskHints": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "显示待处理的行末批注提示。"
+        },
+        "texBilingual.localGrammar": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "本地检查英文常见重复用词、冠词及主谓一致问题，仅提示，不发送正文。"
+        },
+        "texBilingual.imageDrop": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": true,
+          "description": "允许拖入或粘贴本地图片生成插图代码。"
+        },
+        "texBilingual.pageLimit": {
+          "type": "integer",
+          "scope": "resource",
+          "default": 0,
+          "description": "仅在投稿前检查页数，0 表示不限制。",
+          "minimum": 0,
+          "maximum": 9999
         }
       }
     },
@@ -558,7 +832,7 @@
     "url": "https://github.com/TobuChiri/tex-bilingual-writer.git"
   },
   "scripts": {
-    "test": "node test/smoke.js && node test/inlineDiff.js && node test/dshKey.js"
+    "test": "node test/smoke.js && node test/inlineDiff.js && node test/dshKey.js && node test/forwardSync.js && node test/tools.js && node test/media.js && node test/historyPanel.js && node test/submission.js"
   },
   "keywords": [
     "LaTeX",

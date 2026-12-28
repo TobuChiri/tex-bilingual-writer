@@ -77,15 +77,18 @@ function post(base,key,body,signal){
   req.end(body)
  })
 }
-async function translate(job,terms,options,secrets,signal){
+async function request(prompt,options,secrets,signal){
  const {base,key}=await credentials(options,secrets)
  const model=options.model==='custom'?options.customModel.trim():options.model
  if(!model)throw Error('请填写自定义模型 ID。')
- const prompt=buildPrompt(job.units,terms,options.reference),idx=prompt.lastIndexOf('\n')
+ const idx=prompt.lastIndexOf('\n')
  const instruction=prompt.slice(0,idx)+'\nReturn only the requested unit for each id. Respect the special insert/remove output rules. Return a JSON object using this schema. Escape LaTeX backslashes in JSON.\n'+JSON.stringify(require('./reply.json'))
  const body=JSON.stringify({model,messages:[{role:'system',content:instruction},{role:'user',content:prompt.slice(idx+1)}],
   ...reasoning(model,options.reasoningEffort),response_format:{type:'json_object'},stream:false})
- const rows=await post(base,key,body,signal)
+ return post(base,key,body,signal)
+}
+async function translate(job,terms,options,secrets,signal){
+ const rows=await request(buildPrompt(job.units,terms,options.reference),options,secrets,signal)
  return restore(job,rows,terms)
 }
-module.exports={official,endpoint,credentials,reasoning,secretId,dshKey,translate}
+module.exports={official,endpoint,credentials,reasoning,secretId,dshKey,translate,request}
