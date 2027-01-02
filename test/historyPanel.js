@@ -58,12 +58,12 @@ async function run(dir,home){
  await assert.rejects(()=>store.read(first.files[0]),/校验失败/)
  console.log('PASS: snapshot retention, dependencies, tamper guard, export, tasks, restore preview and conflict protection')
 }
-async function exercise(dir,home,store){
+async function exercise(dir,home,store,name='main.tex',body=original){
  const commands={},choices=[],log=[]
  const event=()=>({dispose(){}})
- const doc={uri:{scheme:'file'},fileName:path.join(dir,'main.tex'),getText:()=>original,lineAt:i=>({text:original.split('\n')[i]})}
+ const doc={uri:{scheme:'file'},fileName:path.join(dir,name),getText:()=>body,lineAt:i=>({text:body.split('\n')[i]})}
  const ed={document:doc,selection:{isEmpty:true,start:{line:2}}}
- const ws={isTrusted:true,textDocuments:[],registerTextDocumentContentProvider:event,onDidCloseTextDocument:event,onDidOpenTextDocument:event,
+ const ws={isTrusted:true,getWorkspaceFolder:()=>({uri:{fsPath:dir}}),textDocuments:[],registerTextDocumentContentProvider:event,onDidCloseTextDocument:event,onDidOpenTextDocument:event,
   onDidSaveTextDocument:event,onDidChangeConfiguration:event,onDidChangeTextDocument:event,getConfiguration:()=>({get:()=>'%DIR%'})}
  const w={activeTextEditor:ed,visibleTextEditors:[],onDidChangeVisibleTextEditors:event,createTextEditorDecorationType:event,
   showInputBox:()=>choices.shift(),showQuickPick:rows=>{
@@ -79,16 +79,17 @@ async function exercise(dir,home,store){
  assert.equal(await plugin.countTasks(doc),1)
  choices.push(1,3,'这是回复')
  await commands.tasks()
- assert.equal((await store.state()).tasks[0].replies.length,1)
+ const taskStore=repository(home,path.dirname(doc.fileName))
+ assert.equal((await taskStore.state()).tasks[0].replies.length,1)
  choices.push(1,1)
  await commands.tasks()
  assert.equal(await plugin.countTasks(doc),0)
- choices.push('命名快照',0)
+ choices.push('命名快照',name==='main.tex'?0:1)
  await commands.snapshot()
  choices.push(1,0)
  await commands.history()
  assert.equal(log[0][0],'vscode.diff')
- const candidate=original.replace('First draft.','New text.').replace('早期版本','后期版本')
+ const candidate=body.replace('First draft.','New text.').replace('早期版本','后期版本')
  doc.version=1
  doc.getText=range=>range?candidate.slice(range.start,range.end):candidate
  doc.positionAt=doc.offsetAt=i=>i
@@ -120,15 +121,43 @@ async function exercise(dir,home,store){
  await fs.writeFile(doc.fileName,candidate)
  choices.push(1,3,0)
  await commands.history()
- assert.equal(applied,original)
+ assert.equal(applied,body)
  assert.equal(await fs.readFile(doc.fileName,'utf8'),candidate)
  const pinned=(await store.state()).history[0]
- assert.equal(pinned.label,'恢复前 · main.tex')
- await fs.writeFile(doc.fileName,original)
+ assert.equal(pinned.label,'恢复前 · '+name)
+ await fs.writeFile(doc.fileName,body)
  await store.save()
  assert((await store.state()).history.some(row=>row.id===pinned.id))
- assert.equal((await store.read(pinned.files.find(f=>f.name==='main.tex'))).toString(),candidate)
+ assert.equal((await store.read(pinned.files.find(f=>f.name===name))).toString(),candidate)
  plugin.dispose()
+}
+async function chapters(temp,home){
+ const {snapshotScope}=require('../historyPanel')
+ const dir=path.join(temp,'multi'),name='sections/methods.tex'
+ const file=path.join(dir,name),main=path.join(dir,'main.tex')
+ const child=path.dirname(file)
+ await fs.mkdir(child,{recursive:true})
+ await fs.writeFile(main,'\\documentclass{article}\n\\input{sections/methods}\n')
+ const clean=original.split('\n').slice(0,3).join('\n')
+ await fs.writeFile(file,clean)
+ const hint='% !TeX root = ../main.tex\n'+original
+ const expected={dir,name,entry:'main.tex'}
+ assert.deepEqual(await snapshotScope(file,hint,dir),expected)
+ assert.deepEqual(await snapshotScope(file,original,dir),expected)
+ assert.equal((await snapshotScope(file,hint,child)).entry,'methods.tex')
+ assert.equal((await snapshotScope(file,hint,undefined)).dir,child)
+ const store=repository(home,dir,'main.tex')
+ assert.equal(store.base,repository(home,dir).base)
+ await exercise(dir,home,store,name,clean)
+ const other=path.join(dir,'other.tex')
+ await fs.writeFile(other,'\\documentclass{article}\nIndependent')
+ const independent=repository(home,dir,'other.tex')
+ assert.notEqual(independent.base,store.base)
+ assert.equal((await snapshotScope(file,'% !TeX root = ../other.tex',dir)).entry,'methods.tex')
+ assert.deepEqual((await independent.save()).files.map(f=>f.name),['other.tex'])
+ await assert.rejects(()=>capture(dir,{entry:'../other.tex'}))
+ await assert.rejects(()=>capture(dir,{entry:'token.tex'}))
+ console.log('PASS: child snapshot, restore guard, workspace boundaries and independent root names')
 }
 async function test(){
  const temp=await fs.mkdtemp(path.join(__dirname,'history-fixture-'))
@@ -136,6 +165,7 @@ async function test(){
   const dir=path.join(temp,'paper'),home=path.join(temp,'home')
   await fs.mkdir(dir)
   await run(dir,home)
+  await chapters(temp,home)
  }finally{
   assert.equal(path.dirname(temp),__dirname)
   assert(path.basename(temp).startsWith('history-fixture-'))

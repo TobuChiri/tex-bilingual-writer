@@ -114,7 +114,7 @@ function liveStatus(v,eligible,config,readFiles,review){
   state(doc)
   bar.tooltip='正在统计英文词数'
   bar.show()
-  const sibling=path.basename(doc.fileName)==='main.tex'?'comparison.tex':'main.tex'
+  const sibling=path.basename(doc.fileName)!=='comparison.tex'?'comparison.tex':'main.tex'
   watcher=ws.createFileSystemWatcher(new v.RelativePattern(v.Uri.joinPath(doc.uri,'..'),sibling))
   watcher.onDidChange(()=>refresh(250))
   watcher.onDidCreate(()=>refresh(250))

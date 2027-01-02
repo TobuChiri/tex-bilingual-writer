@@ -35,8 +35,8 @@ async function count(text,signal){
  return (await measure(clean(text),signal)).total
 }
 function documentText(files){
- const main=files['main.tex']
- if(!main)throw Error('缺少 main.tex')
+ const main=files['main.tex']??Object.values(files)[0]
+ if(!main)throw Error('缺少英文主稿')
  if(needsComparison(main)&&!files['comparison.tex'])throw Error('缺少 comparison.tex')
  return main.replace(input,()=>'\n'+files['comparison.tex']+'\n')
 }

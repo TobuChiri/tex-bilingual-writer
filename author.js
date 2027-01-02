@@ -1,5 +1,6 @@
 'use strict'
 const path=require('node:path')
+const merge=require('./merge.cjs')
 const {parse,validate,facts}=require('./core')
 const api=require('./api'),codex=require('./codex'),words=require('./wordcount')
 const title=b=>path.basename(b.g.d.fileName)+' · 第 '+(b.b.line+1)+' 行'
@@ -132,8 +133,8 @@ function install(env){
   check()
   return runTask(p.origin,async signal=>{
    if(opts){
-    const out=await ask(selected.map(({b},id)=>({id,text:b.en,translation:b.nextEn,source:b.note})),
-     'Retranslate each Chinese source into English, following its current claims and numbers even if changed. '+request,opts,signal)
+    const out=await ask(selected.map(({b},id)=>({id,text:b.en,translation:b.nextEn,source:b.note,...(b.merge?{...b.merge.texts,...merge.policy(b.merge)}:{})})),
+     'Retranslate each Chinese source into English. For bilingual merge items, '+merge.promptRule+' '+request,opts,signal)
     selected.forEach(({g,b},i)=>updated.set(b,validate({...b,englishOnly:!g.zh},{...out[i],zh:b.nextZh||''},g.terms)))
    }
    check()

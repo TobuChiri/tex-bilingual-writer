@@ -1,0 +1,11 @@
+synthetic,revision,run,collection,split,metric,value_ratio
+true,v1,primary,Cedar,test,accuracy,0.917
+true,v1,primary,Maple,test,accuracy,0.917
+true,v1,primary,Cedar,test,recall,0.917
+true,v1,primary,Maple,test,recall,0.784
+true,v1,separate,Cedar,test,accuracy,0.917
+true,v2,primary,Cedar,test,accuracy,0.938
+true,v2,primary,Maple,test,accuracy,0.917
+true,v2,primary,Cedar,test,recall,0.917
+true,v2,primary,Maple,test,recall,0.784
+true,v2,separate,Cedar,test,accuracy,0.917

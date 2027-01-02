@@ -1,13 +1,15 @@
 'use strict'
 const v=require('vscode'),path=require('node:path')
 const {randomUUID}=require('node:crypto')
+const science=require('./science.cjs')
 const {parse,peerName,pair,validate,formatted,noteLines,useAbstract,facts,location,editDetails}=require('./core')
 const {locate,translate}=require('./codex')
 const w=v.window,ws=v.workspace,cmd=v.commands
+const sendingPaused=()=>{try{return require('./studio/privacy.cjs').paused()}catch{return true}}
 const config=d=>ws.getConfiguration('texBilingual',d.uri)
-const eligible=d=>d && ws.isTrusted && d.uri.scheme==='file' && !!peerName(d.fileName)
+const eligible=d=>d && ws.isTrusted && d.uri.scheme==='file' && /\.tex$/i.test(d.fileName) && !/(?:^|[.\/\\])(?:chinese|comparison_zh)\.tex$/i.test(d.fileName)
 const roots=new Map([['main.tex','main.tex'],['chinese.tex','chinese.tex'],['comparison.tex','main.tex'],['comparison_zh.tex','chinese.tex']])
-const rootOf=d=>d?.uri.scheme==='file'&&ws.isTrusted&&roots.get(path.basename(d.fileName))
+const rootOf=d=>d?.uri.scheme==='file'&&ws.isTrusted&&(roots.get(path.basename(d.fileName))||(/\.tex$/i.test(d.fileName)&&path.basename(d.fileName)))
 const peer=d=>v.Uri.file(path.join(path.dirname(d.fileName),peerName(d.fileName)))
 const matches=(bs,line)=>bs.filter(b=>b.start<=line&&b.line>=line)
 const api=require('./api')
@@ -17,6 +19,7 @@ const eolOf=d=>d.eol===v.EndOfLine.CRLF?'\r\n':'\n'
 const {plan}=require('./sentences')
 const {literal,operation}=require('./delta')
 const {reference,archive,modes,storage}=require('./context')
+const {integration,describe,issues,diskReview}=require('./integration')
 const contextMode=d=>config(d).get('contextMode','full')
 async function manuscriptFiles(d,guards,watch){
  const file=path.basename(d.fileName),files={[file]:d.getText()}
@@ -33,8 +36,8 @@ async function manuscriptFiles(d,guards,watch){
  }
  try{
   if(file==='comparison.tex')await include('main.tex')
-  if(words.needsComparison(files['main.tex']))await include('comparison.tex')
- }catch(e){throw Error('无法读取当前论文的英文上下文，请检查 main.tex 与 comparison.tex，或选择快速模式。'+e.message)}
+  if(file!=='comparison.tex'&&words.needsComparison(files[file]))await include('comparison.tex')
+ }catch(e){throw Error('无法读取当前论文的英文上下文，请检查当前稿件及引用的 comparison.tex，或选择快速模式。'+e.message)}
  return files
 }
 const {tracker,project}=require('./chinese')
@@ -91,12 +94,13 @@ function bundled(){
  const ext=v.extensions.getExtension('openai.chatgpt')
  return ext && process.platform==='win32'?path.join(ext.extensionPath,'bin',process.arch==='arm64'?'windows-aarch64':'windows-x86_64','codex.exe'):undefined
 }
-function activate(ctx){
+async function activate(ctx){
  const add=(...ds)=>ctx.subscriptions.push(...ds)
  const files=new Map(),snapshots=new Map(),delays=new Map(),history=new Map()
  const output=w.createOutputChannel('TeX 中英写作助手')
  add(output)
- const journal=tracker(ctx.globalState),ledger=archive(storage(ctx))
+ const journal=tracker(ctx.globalState),privateStore=await storage(ctx,message=>void w.showWarningMessage('TeX · '+message)),ledger=archive(privateStore)
+ const factsFor=(d,b)=>b.en&&b.nextEn&&!b.confirmPair?science.notes({beforeNote:b.previous,note:b.note,beforeEn:b.en,en:b.nextEn,mode:config(d).get('scienceHints','gentle')}):[]
  const validation=d=>config(d).get('validationMode','review')==='strict'?'strict':'review'
  const context=d=>({sourceName:path.basename(d.fileName),zhName:peerName(d.fileName),validationMode:validation(d)})
  function details(title,lines,doc){
@@ -113,10 +117,11 @@ function activate(ctx){
    if(action==='校验设置')void cmd.executeCommand('workbench.action.openSettings','texBilingual.validationMode')
   })
  }
- const both=d=>config(d).get('syncChinese',false)
+ const both=d=>!!peerName(d.fileName)&&config(d).get('syncChinese',false)
  const lens=new v.EventEmitter()
  const reasons=new WeakMap()
  let pending,job,saveJob,writing=false
+ const linkedWrites=new Set()
  const status=(title,tooltip,command,priority)=>{
   const item=w.createStatusBarItem(command,v.StatusBarAlignment.Left,priority)
   Object.assign(item,{name:'TeX · '+(title.replace(/^\$\(.*?\) /,'')||'保存时翻译'),text:title,tooltip,command});add(item);return item
@@ -139,7 +144,7 @@ function activate(ctx){
    else desk.hide()
    build.tooltip='用 LaTeX Workshop 保存并编译 '+root+'，详见右键菜单中的编译日志'
    pdf.tooltip='在侧边预览 '+root.replace('.tex','.pdf')+'，首次使用请先编译'
-   build.show();pdf.show();settings.show();chineseButton.show()
+   build.show();pdf.show();settings.show();if(roots.has(path.basename(d.fileName)))chineseButton.show();else chineseButton.hide()
   }else{build.hide();pdf.hide();settings.hide();chineseButton.hide();desk.hide()}
   if(eligible(d)){
    sync.text=both(d)?'$(sparkle) 同步双语':'$(sparkle) 同步英文'
@@ -191,14 +196,16 @@ function activate(ctx){
   const editsEn=changes.some(({b})=>b.en!==b.nextEn||b.selectionEdit)
   const editsZh=changes.some(({b})=>b.zh!==b.nextZh)
   const skipped=Array.isArray(warning)?warning:warning?[warning]:[]
-  const flags=[...new Set(changes.flatMap(({b})=>b.warnings||[]))]
+  const conflicts=changes.flatMap(({b})=>issues(b))
+  const flags=[...new Set([...conflicts,...changes.flatMap(({b})=>b.warnings||[])])]
   const all=[...skipped,...flags]
-  if(!editsEn&&!editsZh){
+  const decisionOnly=changes.some(({b})=>b.confirmPair)
+  if(!editsEn&&!editsZh&&!decisionOnly){
    if(all.length){notify('没有可写入的修改',all,origin);return false}
    w.setStatusBarMessage(batch?'$(check) 当前论文没有待更新的中文段落':'$(check) 没有需要写入的改动',6000)
    return false
   }
-  const scope=editsEn?(editsZh?'双语':'英文'):'中文稿'
+  const scope=editsEn?(editsZh?'双语':'英文'):editsZh?'中文稿':'配对记录'
   const id=randomUUID()
   const before=v.Uri.parse('tex-bilingual://'+id+'/原文.tex')
   const after=v.Uri.parse('tex-bilingual://'+id+'/建议.tex')
@@ -208,8 +215,9 @@ function activate(ctx){
    const sections=changes.map(({g,b})=>b.blockEdit?
     [b.blockEdit.title,...(b.warnings||[]).map(t=>'% '+t),next?b.blockEdit.next:b.blockEdit.old].join('\n'):[
    ...[...new Set(b.warnings||[])].map(t=>'% 核对　'+t),
-   ...noteLines(b),
-   ...(b.en!==b.nextEn?['% '+path.basename(g.d.fileName)+' · '+(b.line+1),...(b.paragraphWords?['% 本段词数 · '+words.paragraphText(b.paragraphWords)]:[]),next?b.nextEn:b.en]:[]),
+   ...factsFor(g.d,b).map(s=>'% '+s),
+   ...describe(b),...noteLines(b),
+   ...(b.en!==b.nextEn||b.confirmPair?['% '+path.basename(g.d.fileName)+' · '+(b.line+1),...(b.paragraphWords?['% 本段词数 · '+words.paragraphText(b.paragraphWords)]:[]),next?b.nextEn:b.en]:[]),
    ...(b.zh!==b.nextZh?['% '+path.basename(g.zh.fileName)+' · '+(b.zhLine+1),next?b.nextZh:b.zh]:[])
    ].join('\n'))
    if(next){
@@ -232,7 +240,7 @@ function activate(ctx){
    await cmd.executeCommand('vscode.diff',before,after,scope+'审阅 · '+path.basename(path.dirname(origin.fileName))+' · '+summary,{preview:false})
    if(pending?.id===id){
     await cmd.executeCommand('setContext','texBilingual.pending',true)
-    yes.text=(all.length?'$(warning) 核对并写入':'$(check) 写入')+scope
+    yes.text=conflicts.length?'$(warning) 先处理分歧':(all.length?'$(warning) 核对并写入':'$(check) 写入')+scope
     yes.show();no.show()
     if(changes.length>1||changes.some(({b})=>!b.blockEdit&&b.en!==b.nextEn))pickRows.show()
    }
@@ -240,9 +248,7 @@ function activate(ctx){
   }catch(e){reset();throw e}
  }
  function baseline(d,b,index,blocks){
-  const key=d.uri.toString(),saved=snapshots.get(key)
-  const prior=saved?.length===blocks.length?saved[index]:undefined
-  return ledger.lookup(d,index,b.en)?.note??(prior?.en===b.en?history.get(key)?.get(index)??prior.note:undefined)
+  return joining.reference(d,b,index,blocks).ref.note
  }
  function checkNote(b){
   const digits=s=>facts(s).join('、')||'无'
@@ -250,6 +256,8 @@ function activate(ctx){
    if(b.validationMode==='strict'&&!b.rewriteAbstract&&b.previous&&digits(b.previous)!==digits(b.note))throw Error(location(b,'en')+' · 严格模式拦截了注释中的数字变化。'+digits(b.previous)+' → '+digits(b.note)+'。若为主动修改，请将校验方式改为「预览确认」。')
  }
  function localAnswer(d,b,terms){
+  if(b.confirmPair)return {nextEn:b.en,warnings:['按你的决定保留英文。确认后仅更新本段的双语基准。']}
+  if(b.merge)return
   const last=ledger.lookup(d,b.index,b.en)?.undo
   const undo=last&&b.note===last.before&&b.previous===last.after&&b.en===last.en
   const en=undo?last.original:config(d).get('preferLocalEdits',true)&&literal(b)
@@ -257,21 +265,30 @@ function activate(ctx){
  }
  const requestItem=b=>({...b,englishOnly:true,zh:b.previous||b.note,previous:b.previous!==b.note?b.previous:undefined})
  async function generate(d,row,signal){
-  const b={...row,...context(d)},terms=config(d).get('protectedTerms',[])
+  await studio.ready(d)
+  const b={...joining.inspect(d,row,row.index,parse(d.getText())),...context(d)},terms=config(d).get('protectedTerms',[])
+  if(b.merge?.pending.length)throw Error('本段有双语分歧，未发送请求。请用「双语合并」选择保留或修改的内容。')
   checkNote(b)
   if(lists.detect(b))throw Error('检测到多条编号注释，请点「拆为编号列表」预览分项。')
   let result=localAnswer(d,b,terms)
   if(!result){
    const opts=options(),ask=[requestItem(b)]
+   await require('./ranges').prepare(ask)
+   const termsHere=await studio.terms(d,b.note+'\n'+b.en)
+   if(termsHere.length)opts.reference={glossary:termsHere}
    if(opts.provider==='codex')result=(await translate(ask,terms,bundled(),signal,opts))[0]
    else{
     const task=plan(ask,true)
-    for(const unit of task.units)unit.operation=operation(unit)
+    for(const unit of task.units)if(!unit.merge)unit.operation=operation(unit)
     result=(await api.translate(task,terms,opts,ctx.secrets,signal))[0]
    }
   }
   if(result.blocked)throw Error(result.blocked)
-  const answer={...b,nextEn:result.nextEn,warnings:result.warnings||[]}
+  const answer={...b,nextEn:result.nextEn,warnings:[...(result.warnings||[])]}
+  answer.warnings.push(...factsFor(d,answer))
+  const blocked=issues(answer)
+  if(blocked.length)throw Error(blocked.join(' ')+' 请用整段预览核对。')
+  if(b.merge)answer.warnings.unshift('双语合并 · 保留 '+b.merge.locked.length+' 处英文独立修改。')
   if(!signal.aborted&&b.en!==answer.nextEn&&config(d).get('showWordCount',true)){
    try{
     const parts=await manuscriptFiles(d,[],watch)
@@ -281,7 +298,8 @@ function activate(ctx){
   return answer
  }
  async function preview(d,selected,forceCodex=false,forceAbstract=false,fromSave=false,rewrite=false){
-  if(!eligible(d))throw Error('请打开 main.tex 或 comparison.tex。')
+  if(!eligible(d))throw Error('请打开本地英文 TeX 文件。')
+  await studio.ready(d)
   if(!selected.length)throw Error(path.basename(d.fileName)+' 第 '+((w.activeTextEditor?.selection.active.line??0)+1)+' 行附近没有完整的对照组。请检查 % 中文对照 标记、续行的 % 和紧接其后的英文正文，组内不要留空行。')
   if(selected.length>8)throw Error('本次选中 '+selected.length+' 组，单次可同步 8 组。请拆分选区，批量更新中文稿可直接点「更新中文稿」。')
   active()
@@ -293,8 +311,7 @@ function activate(ctx){
   clearDelay(key)
   selected=selected.map(b=>{
    const index=blocks.findIndex(row=>row.line===b.line)
-   const previous=baseline(d,b,index,blocks)
-   return {...b,...meta,index,previous,rewriteParagraph:rewrite,rewriteAbstract:forceAbstract&&useAbstract(b,terms,true)}
+   return {...joining.inspect(d,b,index,blocks,rewrite||forceAbstract),...meta,rewriteParagraph:rewrite,rewriteAbstract:forceAbstract&&useAbstract(b,terms,true)}
   })
   selected.forEach(checkNote)
   const multi=selected.filter(b=>lists.detect(b))
@@ -308,6 +325,9 @@ function activate(ctx){
   job=controller
   if(fromSave)saveJob={doc:d,controller}
   try{
+   const held=selected.filter(b=>b.merge?.pending.length).map(b=>b.index)
+   selected=await joining.prepare(d,selected,blocks,fromSave,skipped)
+   if(!selected.length){if(skipped.length)details('待处理的双语分歧',skipped,d);return false}
    let zh
    if(dual){
     try{
@@ -338,19 +358,26 @@ function activate(ctx){
    const useCodex=opts.provider==='codex',ask=[],answers=new Map()
    // An exact reversal of the last accepted note restores the original sentence verbatim.
    for(const b of selected){
-    const result=!rewrite&&!forceCodex&&!forceAbstract&&localAnswer(d,b,terms)
+    const result=(b.confirmPair||!rewrite&&!forceCodex&&!forceAbstract)&&localAnswer(d,b,terms)
     if(result)answers.set(b.index,result)
     else ask.push(requestItem(b))
    }
    let summary=selected.every(b=>ledger.lookup(d,b.index,b.en)?.undo?.before===b.note)?'恢复上次修改 · 本地':'精确替换 · 本地'
    if(ask.length){
+    if(!rewrite&&!forceCodex&&config(d).get('sentenceFirst',true))await require('./ranges').prepare(ask)
     const task=plan(ask,!rewrite&&!useCodex&&config(d).get('sentenceFirst',true))
-    if(mode!=='quick')opts.reference=reference(mode,await manuscriptFiles(d,guards,watch),ask)
-    if(!rewrite&&!forceCodex&&config(d).get('sentenceFirst',true))for(const unit of task.units)unit.operation=operation(unit)
+    if(mode!=='quick'){
+     opts.reference=reference(mode,await manuscriptFiles(d,guards,watch),ask)
+     const omit=held.filter(n=>!ask.some(b=>b.index===n)).map(n=>meta.sourceName+'#'+n)
+     opts.reference.rows=opts.reference.rows.filter(r=>!omit.includes(r[0]))
+    }
+    const termsHere=await studio.terms(d,ask.map(b=>b.note+'\n'+b.en).join('\n'))
+    if(termsHere.length)opts.reference={...opts.reference,glossary:termsHere}
+    if(!rewrite&&!forceCodex&&config(d).get('sentenceFirst',true))for(const unit of task.units)if(!unit.merge)unit.operation=operation(unit)
     if(controller.signal.aborted)return false
     const stale=guards.map(f=>f()).find(Boolean)
     if(stale)throw Error(stale+'，请重新同步。')
-    summary=(rewrite?'重译本段 · ':'')+modes[mode]+' · '+[task.sentences&&task.sentences+' 句',task.paragraphs&&task.paragraphs+' 整段'].filter(Boolean).join(' + ')+' · '+label(opts)
+    summary=(ask.some(b=>b.merge)?'双语合并 · ':rewrite?'重译本段 · ':'')+modes[mode]+' · '+[task.sentences&&task.sentences+' 句',task.paragraphs&&task.paragraphs+' 整段'].filter(Boolean).join(' + ')+' · '+label(opts)
     const results=await w.withProgress({location:fromSave?v.ProgressLocation.Window:v.ProgressLocation.Notification,cancellable:!fromSave,
      title:'TeX · '+summary+'，确认前不会写入'},async(_,token)=>{
       const sub=token.onCancellationRequested(()=>controller.abort())
@@ -367,12 +394,14 @@ function activate(ctx){
     if(answer.blocked){skipped.push('跳过本段 · '+answer.blocked);continue}
     b.nextEn=answer.nextEn
     b.warnings=answer.warnings||[]
+    const hint=ask.find(item=>item.index===b.index)?.scopeHint
+    if(hint)b.warnings.push(location(b,'en')+' · '+hint)
     if(b.zh!==b.nextZh)b.warnings.push(...editDetails(b,'zh',b.nextZh,terms))
-    if(b.previous&&b.note!==b.previous&&b.en.trim()===b.nextEn.trim()){
-     skipped.push(location(b,'en')+' · 英文原样返回。请核对注释后重试或用 Codex 润色。')
+    if(!b.confirmPair&&b.previous&&b.note!==b.previous&&b.en.trim()===b.nextEn.trim()){
+     skipped.push(location(b,'en')+(b.merge?' · 已保留英文。若只简写中文，可点「确认当前配对」保存新基准。':' · 英文原样返回。请核对注释后重试或用 Codex 润色。'))
      skipped.push(...editDetails(b,'en',b.nextEn,terms))
     }
-    if(b.en!==b.nextEn||b.zh!==b.nextZh)items.push(b)
+    if(b.confirmPair||b.en!==b.nextEn||b.zh!==b.nextZh)items.push(b)
    }
    let total=''
    if(config(d).get('showWordCount',true)&&items.some(b=>b.en!==b.nextEn)){
@@ -430,7 +459,7 @@ function activate(ctx){
   active()
   const origin=w.activeTextEditor?.document
   inline.stop(origin)
-  if(!rootOf(origin))throw Error('请先打开当前论文。')
+  if(!rootOf(origin)||!roots.has(path.basename(origin.fileName)))throw Error('独立中文稿同步需要已配置的文件对。其他文稿请使用写作室中的中文稿导出。')
   const dir=path.dirname(origin.fileName),groups=[],guards=[],issues=[]
   const controller=new AbortController()
   job=controller
@@ -496,6 +525,10 @@ function activate(ctx){
   if(!reviewTabs(id).some(t=>t.isActive&&t.group.isActive))throw Error('请先切回审阅页。')
   const invalid=changed()
   if(invalid){await closeReview();throw Error(invalid+'，已取消写入以保留当前内容。请重新生成建议。')}
+  for(const {d,zh} of groups){await disk.check(d);await disk.check(zh)}
+  if(pending?.id!==id||changed()||writing)throw Error('审阅期间文稿已有变化，请重新同步。')
+  const conflicts=groups.flatMap(g=>g.items.flatMap(issues))
+  if(conflicts.length)throw Error(conflicts.join(' ')+' 请点「逐段审阅」修改候选，或放弃预览后点「双语合并」处理。')
   const edit=new v.WorkspaceEdit(),save=new Set()
   let count=0
   for(const {d,zh,terms,items} of groups){
@@ -523,7 +556,7 @@ function activate(ctx){
   }
   writing=true
   try{
-   if(!await ws.applyEdit(edit))throw Error('未能应用编辑，请检查文件是否只读。')
+   if(edit.size&&!await ws.applyEdit(edit))throw Error('未能应用编辑，请检查文件是否只读。')
    for(const {d,items} of groups)if(!batch){
     const previous=snapshots.get(d.uri.toString())
     remember(d)
@@ -538,8 +571,10 @@ function activate(ctx){
     const key=d.uri.toString()
     if(!batch){
      await ledger.accepted(d,items.filter(b=>!b.blockEdit)).catch(()=>notify('英文已写入，但未能保存本地历史',['请检查 VS Code 扩展存储空间，下次同步可能无法识别原注释。'],d))
+     if(!d.isDirty)await studio.saved(d).catch(e=>output.appendLine('跨端历史 · '+e.message))
+     joining.forget(d);lens.fire()
      for(const b of items){
-      if(b.en!==b.nextEn){
+      if(b.confirmPair||b.en!==b.nextEn){
        history.get(key)?.delete(b.index)
       }
      }
@@ -571,7 +606,7 @@ function activate(ctx){
  function register(name,fn){add(cmd.registerCommand('texBilingual.'+name,async(...args)=>{try{return await fn(...args)}catch(e){return report(e)}}))}
  async function workshop(action){
   const editor=w.activeTextEditor,d=editor?.document,root=rootOf(d)
-  if(!root)throw Error('请先打开英文稿 main.tex 或中文稿 chinese.tex。')
+  if(!root)throw Error('请先打开本地 TeX 文稿。')
   const ext=v.extensions.getExtension('James-Yu.latex-workshop')
   if(!ext)throw Error('请先安装并启用 LaTeX Workshop。')
   if(!ext.isActive)await ext.activate()
@@ -598,7 +633,7 @@ function activate(ctx){
  register('chineseAll',()=>batchChinese(true))
  register('toggleChinese',async()=>{
   const d=w.activeTextEditor?.document
-  if(!rootOf(d))throw Error('请先打开论文。')
+  if(!rootOf(d)||!roots.has(path.basename(d.fileName)))throw Error('独立中文稿同步需要已配置的文件对。')
   const on=!both(d)
   await config(d).update('syncChinese',on,ws.getWorkspaceFolder(d.uri)?v.ConfigurationTarget.WorkspaceFolder:v.ConfigurationTarget.Global)
   update()
@@ -652,11 +687,23 @@ function activate(ctx){
  })
  register('preview',line=>manual(line))
  register('codex',()=>manual(undefined,true))
+ register('undoMerge',async line=>{
+  active()
+  const ed=w.activeTextEditor,d=ed?.document
+  if(!eligible(d)||d.isDirty)throw Error('请先打开并保存本段。')
+  const rows=parse(d.getText()),b=matches(rows,Number.isInteger(line)?line:ed.selection.active.line)[0]
+  if(!b)throw Error('请选择要撤销合并的双语段落。')
+  const index=rows.indexOf(b),rollback=ledger.lookup(d,index,b.en)?.rollback
+  if(!rollback||b.note!==rollback.note)throw Error('本段没有可撤销的合并，或原文已有后续修改。')
+  const terms=config(d).get('protectedTerms',[])
+  const item={...b,...context(d),index,rollback,nextEn:rollback.en,confirmPair:true,warnings:['撤销最近一次合并，恢复之前的英文和双语基准，当前中文注释不变。']}
+  return showReview([{d,items:[item],terms}],[watch(d)],'撤销合并 · 本地',d)
+ })
  register('accept',apply)
  register('discard',async()=>{job?.abort();await closeReview();return true})
  register('check',async()=>{
   const d=w.activeTextEditor?.document
-  if(!eligible(d))throw Error('请先打开 main.tex 或 comparison.tex。')
+  if(!eligible(d)||!peerName(d.fileName))throw Error('当前文件没有配置独立的中文稿，请在写作室中导出中文稿。')
   const zh=await ws.openTextDocument(peer(d))
   const bs=pair(d.getText(),zh.getText(),d.fileName,parse(d.getText()))
   const opts=options()
@@ -676,21 +723,31 @@ function activate(ctx){
   if(!on)clearDelay(d.uri.toString())
   update();return on
  })
+ const disk=diskReview({v,ctx,register,eligible,rootOf,active})
+ const joining=integration({v,ledger,snapshots,lens,eligible,watch,active,preview,register,details})
  const inline=require('./inline').inline(v,{eligible,config,lens,register,baseline,generate,output:details,
   busy:()=>!!(job||pending||writing)})
  add(inline)
  add(ws.registerTextDocumentContentProvider('tex-bilingual',{provideTextDocumentContent:u=>files.get(u.toString())||''}),
-  v.languages.registerCodeLensProvider({scheme:'file',pattern:'**/{main,comparison}.tex'},{
+  v.languages.registerCodeLensProvider({scheme:'file',pattern:'**/*.tex'},{
    onDidChangeCodeLenses:lens.event,
    provideCodeLenses(d){
     const ed=w.activeTextEditor
     if(!eligible(d)||ed?.document!==d)return []
     const suggestions=inline.lenses(d)
     if(!config(d).get('showLens'))return suggestions
-    return suggestions.concat(matches(parse(d.getText()),ed.selection.active.line).flatMap(b=>{
+    const all=parse(d.getText())
+    return suggestions.concat(matches(all,ed.selection.active.line).flatMap(b=>{
       const where=new v.Range(b.start,0,b.start,0)
       const lenses=[new v.CodeLens(where,{title:'$(sparkle) 同步本段 · 预览差异',command:'texBilingual.preview',arguments:[b.start]})]
+      lenses.push(new v.CodeLens(where,{title:'$(beaker) 事实联动',command:'texBilingual.science',arguments:[b.start]}))
       const layout=lists.detect(b)
+      const analysis=joining.inspect(d,b,all.indexOf(b),all).merge
+      if(ledger.lookup(d,all.indexOf(b),b.en)?.rollback?.note===b.note)lenses.push(new v.CodeLens(where,{title:'$(discard) 撤销上次合并',command:'texBilingual.undoMerge',arguments:[b.start]}))
+      if(analysis&&!layout){
+       lenses.unshift(new v.CodeLens(where,{title:'$(git-merge) 双语合并 · '+(analysis.pending.length?analysis.pending.length+' 项待决定':'保护 '+analysis.locked.length+' 处'),command:'texBilingual.resolveMerge',arguments:[b.start]}))
+       lenses.push(new v.CodeLens(where,{title:'查看依据',command:'texBilingual.mergeEvidence',arguments:[b.start]}))
+      }
       if(layout)lenses.unshift(new v.CodeLens(where,{title:'$(list-ordered) 拆为编号列表 · '+layout.items.length+' 项',command:'texBilingual.splitList',arguments:[b.start]}))
       if(!layout&&!b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 重译本段',command:'texBilingual.rewriteParagraph',arguments:[b.start]}))
       if(b.abstract)lenses.push(new v.CodeLens(where,{title:'$(refresh) 按中文重译摘要',command:'texBilingual.rewriteAbstract'}))
@@ -708,7 +765,7 @@ function activate(ctx){
    clearDelay(e.document.uri.toString())
    if(saveJob?.doc===e.document&&!pending)saveJob.controller.abort()
   }),ws.onDidOpenTextDocument(remember),ws.onDidCloseTextDocument(d=>{
-   const key=d.uri.toString();snapshots.delete(key);history.delete(key);clearDelay(key)
+   const key=d.uri.toString();snapshots.delete(key);history.delete(key);joining.forget(d);clearDelay(key)
   }),ws.onDidSaveTextDocument(d=>{
    if(!eligible(d))return
    const manual=reasons.get(d)===v.TextDocumentSaveReason.Manual
@@ -716,8 +773,9 @@ function activate(ctx){
    const key=d.uri.toString(),prev=snapshots.get(key)
    remember(d)
    const now=snapshots.get(key),applied=inline.saved(d,now)
-   if(!prev||writing)return
+   if(!prev||writing||linkedWrites.has(key))return
    void ledger.saved(d,prev,now).catch(report)
+   lens.fire()
    if(applied.length)void ledger.accepted(d,applied).catch(report)
    // English-only edits, line wrapping in comments and reopening do not consume quota.
    if(now.length!==prev.length){history.delete(key);clearDelay(key);return}
@@ -728,9 +786,10 @@ function activate(ctx){
    const old=history.get(key)
    now.forEach((b,i)=>{
     if(b.en!==prev[i].en){
-     old.delete(i)
      const accepted=applied.find(row=>row.index===i)
-     if(accepted&&accepted.note!==b.note)old.set(i,accepted.note)
+     const baseline=accepted?.note??ledger.lookup(d,i,b.en)?.note??prev[i].note
+     if(b.note===baseline)old.delete(i)
+     else if(accepted||b.note!==prev[i].note||old.has(i))old.set(i,baseline)
      return
     }
     if(b.note!==prev[i].note){
@@ -739,11 +798,11 @@ function activate(ctx){
     }
    })
    clearDelay(key)
-   if(!manual||!old.size||!ws.getWorkspaceFolder(d.uri)||!config(d).get('autoSuggest'))return
+   if(!manual||sendingPaused()||!old.size||!ws.getWorkspaceFolder(d.uri)||!config(d).get('autoSuggest'))return
    const version=d.version
    const timer=setTimeout(()=>{
     delays.delete(key)
-    if(d.isClosed||d.isDirty||version!==d.version||!config(d).get('autoSuggest'))return
+    if(d.isClosed||d.isDirty||version!==d.version||sendingPaused()||!config(d).get('autoSuggest'))return
     if(w.activeTextEditor?.document!==d){
      w.setStatusBarMessage('$(info) 有未同步的中文注释，请在对应段落按 Ctrl+Alt+Y',6000);return
     }
@@ -762,6 +821,29 @@ function activate(ctx){
    const controller=job=new AbortController()
    try{return await fn(controller)}finally{job=undefined}
   }}
+ add(require('./science-panel').install(env,{
+  ledger,codec:privateStore.codec,
+  async run(d,files,fn){
+   return env.runTask(d,async()=>{
+    for(const f of files){
+     const open=ws.textDocuments.find(x=>x.fileName===f.file)
+     if(open){inline.stop(open);clearDelay(open.uri.toString())}
+    }
+    for(const f of files)if(f.file)linkedWrites.add(v.Uri.file(f.file).toString())
+    try{return await fn()}finally{linkedWrites.clear();lens.fire()}
+   })
+  },
+  async refresh(d,prior,now){
+   const key=d.uri.toString()
+   await ledger.saved(d,prior,now,true)
+   if(d.getText){remember(d);joining.forget(d)}
+   const updated=now.flatMap((b,i)=>prior[i]?.note!==b.note||prior[i]?.en!==b.en?[{...b,index:i}]:[])
+   for(const b of updated)history.get(key)?.delete(b.index)
+   if(updated.length)await journal.mark(d,updated,false)
+  }
+ }))
+ const studio=require('./studio-panel').install(env,ledger)
+ add(studio)
  const archivePanel=require('./historyPanel').install(env)
  add(archivePanel)
  env.countTasks=archivePanel.countTasks

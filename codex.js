@@ -1,6 +1,7 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {spawn}=require('node:child_process')
+const merge=require('./merge.cjs')
 const {signature,facts,structuralTokens,percentages}=require('./core')
 function locate(bundled){
   const isWin=process.platform==='win32'
@@ -23,12 +24,17 @@ function buildPrompt(items,terms=[],reference){
       'For mode translateList translate the complete Chinese note as a single independent English contribution without numbering, labels or a lead-in. Preserve all numbers, percentages and inline math exactly. Escape percentage signs. Do not add TeX commands. For normal edits of an existing LaTeX list item, retain the initial \\item exactly once and never add First, Second, or extra numbering.',
       'For mode retranslateParagraph translate the entire current Chinese note into natural academic English, even when there was no tracked edit. This supersedes the minimal-edit and delta rules. Treat the existing English only as a source of terminology and required LaTeX structure. Keep the commands, citations and math verbatim in order. Preserve the leading list item or section wrapper. Do not reintroduce removed claims. Output one English line without comments.',
       'For mode translateAbstract translate ONLY the current Chinese paragraphs into concise academic English, in order. This supersedes editing instructions. The author intentionally revised the content. Do not add details or restore omitted claims. Preserve the listed numbers, percentage signs, attribution to methods, and technical names exactly. Escape each percent as a LaTeX percent. No other commands. Combine the paragraphs into a single English line.',
+      'When editWindow is supplied, the ONLY editable words are editWindow.only. Return the whole English item with all outside text preserved exactly, except for the special operation output formats. For insert keep the complete old text intact and add a new sentence on the specified side. For shared, an English sentence also covers an unchanged Chinese sentence. Only change the corresponding clause and preserve the rest including all details.',
+      'Use reference.glossary, if supplied, only in edited phrases. Keep all unrelated wording exactly as written.',
+      require('./science.cjs').prompt,
+      'For mode merge, this supersedes rewrite, omission and operation rules. '+merge.promptRule+' Here note is C1, previous is C0 and en is E1. Keep all unaffected sentences verbatim. Return the complete updated single English line. If a decision leaves nothing to update, return en unchanged.',
       'Return JSON only. For ordinary edits return only the complete edited single-line en unit. If parent is present, it is read-only context. Return ONLY the edited sentence from en. Never return the surrounding paragraph. For operation.kind=insert return ONLY the new English sentence(s) translating operation.delta. For operation.kind=remove return ONLY the exact English sentence(s) being DELETED, copied verbatim including punctuation from the original en, never the retained text. Always set zh to the empty string. No markdown.',
-      JSON.stringify({terms,reference,items:items.map(({note,en,previous,parts,rewriteAbstract,validationMode,operation,sourceName,index,parent,translateList,rewriteParagraph},id)=>rewriteParagraph?
+      JSON.stringify({terms,reference,items:items.map(({note,en,previous,editWindow,parts,rewriteAbstract,validationMode,operation,sourceName,index,parent,translateList,rewriteParagraph,merge:analysis},id)=>analysis?
+        {id,mode:'merge',editWindow,previous:analysis.texts.C0,E0:analysis.texts.E0,note,en,...merge.policy(analysis),englishTokens:structuralTokens(en)}:rewriteParagraph?
         {id,mode:'retranslateParagraph',note,en,englishTokens:structuralTokens(en)}:translateList?
         {id,mode:'translateList',note,numbers:facts(note),math:structuralTokens(en)}:rewriteAbstract?
         {id,mode:'translateAbstract',paragraphs:parts||[note],numbers:facts(note)}:
-        {id,source:sourceName&&sourceName+'#'+index,operation,parent,previous,note,en,englishTokens:validationMode==='review'?structuralTokens(en):JSON.parse(signature(en,terms))[0]})})
+        {id,editWindow,source:sourceName&&sourceName+'#'+index,operation,parent,previous,note,en,englishTokens:validationMode==='review'?structuralTokens(en):JSON.parse(signature(en,terms))[0]})})
     ].join('\n')
     if(prompt.length>250000)throw Error('当前论文与选区合计超过 25 万字符。请切换智能或快速模式。')
     return prompt
@@ -48,6 +54,7 @@ function translate(items,terms=[],bundled,signal,options={}){
     .then(rows=>require('./sentences').verify(items,rows,terms))
 }
 function request(prompt,bundled,signal,options={}){
+  require('./studio/privacy.cjs').guard()
   const exe=locate(bundled)
   const effort=options.codexEffort||'low'
   if(!['none','low','medium','high','xhigh'].includes(effort))throw Error('无效的 Codex 推理强度。')
@@ -57,9 +64,10 @@ function request(prompt,bundled,signal,options={}){
   if(options.codexModel)args.splice(-1,0,'-m',options.codexModel)
   // Never use a shell or a manuscript directory. Use the installed CLI's existing authentication.
   const env={...process.env}
-  for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL','ELECTRON_RUN_AS_NODE','NODE_OPTIONS','VSCODE_INSPECTOR_OPTIONS']) delete env[key]
+  for(const key of Object.keys(env))if(/(?:API_KEY|TOKEN|PASSWORD|SECRET|OPENAI_BASE_URL|ELECTRON_RUN_AS_NODE|NODE_OPTIONS|VSCODE_INSPECTOR_OPTIONS|^TBW_)/i.test(key))delete env[key]
   return new Promise((resolve,reject)=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tex-bilingual-'))
+    require('./studio/privacy.cjs').guard()
     const child=spawn(exe,args,{cwd:dir,windowsHide:true,env,shell:false,stdio:'pipe'})
     let out='',err='',settled=false
     const finish=(ex,data)=>{
@@ -82,8 +90,7 @@ function request(prompt,bundled,signal,options={}){
     child.on('close',code=>{
       fs.rmdir(dir,()=>{})
       if(settled)return
-      if(code!==0)return finish(Error(/not logged|unauthorized|401|please sign in/i.test(err)?'请先在 Codex 中登录 ChatGPT。':
-        /usage limit|quota|429/i.test(err)?'Codex 额度暂不可用，请稍后重试。':'Codex 执行失败（'+code+'）。请检查网络、Codex 登录及 CLI 版本。'))
+      if(code!==0)return finish(Error(require('./studio/chat.cjs').cliFailure(err,code)))
       try{
         const rows=JSON.parse(out.trim()).items
         finish(null,rows)

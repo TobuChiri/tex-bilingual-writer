@@ -70,7 +70,8 @@ function formatted(text){
   return next
 }
 // Compare immutable TeX tokens in order, including labels and math.
-function termList(terms=[]){return [...new Set([...terms,'CrossBit','SphereFit','2D-OGM','DDIM','LDPC','CRC','BER','FID','KID','AUC','GMM-ID','SRNet-lite','AES-GCM','PNG','Reed--Solomon','Rank','Retry'])].filter(Boolean)}
+// Project-specific names belong in author settings and the local glossary.
+function termList(terms=[]){return [...new Set([...terms,'DDIM','LDPC','CRC','BER','FID','KID','AUC','AES-GCM','PNG','Reed--Solomon'])].filter(Boolean)}
 function signature(s, terms=[]){
   const pattern=/\\(?:[a-zA-Z]*cite[a-zA-Z]*|[a-zA-Z]*ref|label|url|includegraphics|input|include|begin|end|bibliography|texttt|verb)\*?(?:\[[^\]\n]*\])*\{[^{}\n]*\}|\\\(.+?\\\)|\\\[.+?\\\]|\$\$.*?\$\$|\$(?:\\.|[^$\\])*\$|\\(?:[a-zA-Z@]+\*?|.)|[+-]?(?:\d[\d,]*\d|\d)(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}%#&_$^~<>|]|[≤≥±×÷−]/gu
   const locked=termList(terms)

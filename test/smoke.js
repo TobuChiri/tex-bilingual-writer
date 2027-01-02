@@ -1,7 +1,10 @@
 'use strict'
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm')
-const {parse,pair,validate}=require('../core')
+const {parse,pair,validate,signature}=require('../core')
+// Method names provided by an author remain protected without shipping any manuscript terminology.
+assert.notEqual(signature('We use AlderSample.', ['AlderSample']),signature('We use a sampler.', ['AlderSample']))
+assert.equal(signature('We use AlderSample.'),signature('We use a sampler.'))
 const {configure,html,changes}=require('../setup')
 const {buildPrompt}=require('../codex')
 const {literal}=require('../delta')

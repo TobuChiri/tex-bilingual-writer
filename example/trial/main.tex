@@ -1,0 +1,31 @@
+% Build with pdfLaTeX and BibTeX (for example, latexmk -pdf main.tex).
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=27mm]{geometry}
+\usepackage{booktabs,xcolor}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{16324C}
+\definecolor{accent}{HTML}{00665F}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\newcommand{\samplemark}{\textcolor{accent}{\small\bfseries BILINGUAL EDITING TRIAL\hfill SYNTHETIC DATA ONLY}\par
+{\color{accent}\rule{\linewidth}{0.8pt}}\par}
+\begin{document}
+\samplemark
+{\color{ink}\LARGE\bfseries Sampling and evaluation across two collections\par}
+{\small\color{ink}Fictional editing exercise. All observations, collections and values are invented.}
+
+\begin{abstract}
+% 中文对照
+% Cedar 测试集的准确率为 91.7%。我们分别报告两个集合的结果。
+Accuracy on the Cedar test set was 91.7\%. We report the two collections separately.
+\end{abstract}
+
+\input{sections/methods}
+\newpage
+\samplemark
+\input{sections/results}
+\bibliographystyle{plain}
+\bibliography{sources}
+\end{document}

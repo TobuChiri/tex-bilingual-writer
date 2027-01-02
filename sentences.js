@@ -24,6 +24,7 @@ function targets(b){
  if(!b.previous||b.previous===b.note)return
  const [before,notes,zh,en]=[b.previous,b.note,b.zh,b.en].map((t,i)=>split(t,i===3))
  if(!en.length||[before,notes,zh].some(x=>x.length!==en.length))return
+ if(b.editWindow&&(b.editWindow.start!==b.editWindow.end||before[b.editWindow.start]?.text===notes[b.editWindow.start]?.text))return
  const selected=[]
  for(let i=0;i<en.length;i++){
   if(before[i].text!==notes[i].text){
@@ -41,7 +42,7 @@ function plan(items,first=true){
  const units=[],groups=[]
  let sentences=0,paragraphs=0
  for(const b of items){
-  const selected=first&&!b.rewriteAbstract&&targets(b.previous?b:{...b,previous:b.zh})
+  const selected=first&&!b.merge&&!b.rewriteAbstract&&targets(b.previous?b:{...b,previous:b.zh})
   if(!selected){
    groups.push({id:units.push(b)-1})
    paragraphs++
@@ -79,6 +80,7 @@ function verify(items,rows,terms){
    let en
    try{en=b.operation?require('./delta').splice(b,a.en):unwrap(b,a.en)}
    catch(e){return {...b,blocked:location(b,'en')+' · '+e.message}}
+   try{require('./ranges').outside(b,en)}catch(e){return {...b,blocked:location(b,'en')+' · '+e.message}}
    return validate(b,{...a,en,zh:b.zh},terms)
   }
   const literal=b.note.replace(/\\?%/g,'\\%')

@@ -7,7 +7,7 @@ const {paragraphText}=require('./wordcount')
 // paragraph is identified by its index AND both texts, never by line alone.
 function inline(v,{eligible,config,lens,register,baseline,generate,busy,output}){
  const w=v.window,ws=v.workspace,commands=v.commands
- const enabled=d=>eligible(d)&&!!ws.getWorkspaceFolder(d.uri)&&config(d).get('inlineSuggest',false)
+ const enabled=d=>eligible(d)&&!!ws.getWorkspaceFolder(d.uri)&&config(d).get('inlineSuggest',false)&&!require('./studio/privacy.cjs').paused()
  const mark=w.createTextEditorDecorationType({rangeBehavior:v.DecorationRangeBehavior.ClosedClosed,
   backgroundColor:new v.ThemeColor('diffEditor.removedTextBackground')})
  const status=w.createStatusBarItem('texBilingual.inline',v.StatusBarAlignment.Left,397.5)
@@ -122,7 +122,8 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
  function build(d,b,index,blocks){
   const prior=accepted.get(d)?.get(index)
   const previous=prior?.nextEn===b.en?prior.note:baseline(d,b,index,blocks)
-  return {...b,index,previous}
+  const lastPair=prior?.nextEn===b.en?(prior.merge?require('./merge.cjs').approved(prior.merge,b.en):{en:b.en,note:prior.note}):undefined
+  return {...b,index,previous,lastPair}
  }
  function change(e){
   const d=e.document
@@ -157,6 +158,7 @@ function inline(v,{eligible,config,lens,register,baseline,generate,busy,output})
   const d=p.ed.document,b=p.answer
   if(!valid(p)||d.lineAt(b.line).text!==b.en){clear();return false}
   validate({...b,englishOnly:true},{en:b.nextEn,zh:''},config(d).get('protectedTerms',[]))
+  if(b.merge)require('./merge.cjs').approved(b.merge,b.nextEn)
   queue.get(d)?.delete(b.index)
   clear()
   const ok=await p.ed.edit(edit=>edit.replace(d.lineAt(b.line).range,b.nextEn),

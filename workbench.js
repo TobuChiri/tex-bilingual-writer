@@ -3,7 +3,7 @@ const path=require('node:path'),fs=require('node:fs/promises')
 const {promisify}=require('node:util')
 const execFile=promisify(require('node:child_process').execFile)
 const groups=[
- ['修改与审阅','editEnglish','preview','rewriteParagraph','chinese','consistency','comment','tasks'],
+ ['修改与审阅','editEnglish','preview','rewriteParagraph','chinese','science','consistency','comment','tasks'],
  ['版本与投稿','snapshot','history','pdfCompare','preflight','packagePaper'],
  ['插图、表格与引用','table','figure','figures','citeLocal','connectBib','unlinkBib'],
  ['编译与定位','build','pdf','outline','mathPanel','draft','rebuild','log','settings']

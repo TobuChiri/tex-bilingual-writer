@@ -39,6 +39,12 @@ function operation(b){
  if(short.slice(i).some((s,j)=>s.text!==long[i+diff+j].text))return
  const delta=long.slice(i,i+diff).map(t=>t.text).join('')
  if(/[\\{}$&~]/.test(delta.replace(/\\%/g,'')))return
+ const w=b.editWindow
+ if(w?.kind==='shared')return
+ if(w?.kind==='insert'&&add)return {kind:'insert',delta,at:w.side==='before'?w.from:w.to}
+ if(w?.kind==='remove'&&!add&&en[w.start]?.start===w.from&&en[w.end]?.end===w.to){
+  return {kind:'remove',delta,first:w.start===0,last:w.end===en.length-1,aligned:{start:w.start,count:w.end-w.start+1}}
+ }
  if(add){
   if(i>0&&i!==old.length&&en.length!==old.length)return
   return {kind:'insert',delta,at:i===old.length?b.en.length:en[i].start}

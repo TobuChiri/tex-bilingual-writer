@@ -1,9 +1,9 @@
 {
   "name": "tex-bilingual-writer",
   "displayName": "TeX 中英写作助手",
-  "description": "同步中文注释与英文 LaTeX 正文，逐段审阅或重译。提供本地版本历史、批注、图表编辑、PDF 对比与投稿检查。",
+  "description": "用中文注释增量修订英文 LaTeX，保留手改英文，核对科学事实并逐项联动摘要、正文与图表。支持版本历史、PDF 双向定位和投稿检查。",
   "publisher": "tobuchiri",
-  "version": "3.2.0",
+  "version": "4.0.3",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -27,6 +27,37 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "texBilingual.science",
+        "title": "科学事实与联动",
+        "category": "TeX 中英写作助手",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "texBilingual.resolveMerge",
+        "title": "双语合并与冲突处理",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.mergeEvidence",
+        "title": "查看双语独立修改依据",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.undoMerge",
+        "title": "撤销本段上次双语合并",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.confirmPair",
+        "title": "确认当前配对并重置保护",
+        "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.mergeDisk",
+        "title": "与磁盘版本合并为新草稿",
+        "category": "TeX 中英写作助手"
+      },
       {
         "command": "texBilingual.preview",
         "title": "按中文注释更新当前段落",
@@ -83,21 +114,21 @@
         "title": "编译当前稿件",
         "category": "TeX 中英写作助手",
         "icon": "$(tools)",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.pdf",
         "title": "预览当前稿件 PDF",
         "category": "TeX 中英写作助手",
         "icon": "$(open-preview)",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.log",
         "title": "查看编译日志",
         "category": "TeX 中英写作助手",
         "icon": "$(output)",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.chinese",
@@ -137,31 +168,31 @@
         "command": "texBilingual.toggleInline",
         "title": "切换行内英文建议",
         "category": "TeX 中英写作助手",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.inlineNow",
         "title": "立即生成本段行内建议",
         "category": "TeX 中英写作助手",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && config.texBilingual.inlineSuggest"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && config.texBilingual.inlineSuggest"
       },
       {
         "command": "texBilingual.acceptInline",
         "title": "接受本段行内建议",
         "category": "TeX 中英写作助手",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady"
       },
       {
         "command": "texBilingual.rejectInline",
         "title": "放弃本段行内建议",
         "category": "TeX 中英写作助手",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady"
       },
       {
         "command": "texBilingual.splitList",
         "title": "拆为编号列表（逐项中英对照）",
         "category": "TeX 中英写作助手",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.configure",
@@ -174,7 +205,7 @@
         "title": "按中文重译本段",
         "category": "TeX 中英写作助手",
         "icon": "$(refresh)",
-        "enablement": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.workbench",
@@ -283,6 +314,61 @@
         "command": "texBilingual.outline",
         "title": "打开文档大纲",
         "category": "TeX 中英写作助手"
+      },
+      {
+        "command": "texBilingual.studio",
+        "category": "TeX 写作室",
+        "title": "打开写作室 · 跨句修订",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+        "icon": "$(notebook)"
+      },
+      {
+        "command": "texBilingual.fillNotes",
+        "category": "TeX 写作室",
+        "title": "生成中文对照注释",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.terms",
+        "category": "TeX 写作室",
+        "title": "管理工程术语",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.drafts",
+        "category": "TeX 写作室",
+        "title": "恢复草稿和双语版本",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.projects",
+        "category": "TeX 写作室",
+        "title": "工程设置、诊断与补全",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.exchange",
+        "category": "TeX 写作室",
+        "title": "导入、模板及导出投稿副本",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.createProject",
+        "category": "TeX 写作室",
+        "title": "从模板新建或导入 Overleaf ZIP",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.evidence",
+        "category": "TeX 写作室",
+        "title": "实验记录 · 查找数值来源和更新候选",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
+      },
+      {
+        "command": "texBilingual.privacy",
+        "category": "TeX 写作室",
+        "title": "隐私、历史与更新",
+        "enablement": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       }
     ],
     "keybindings": [
@@ -290,51 +376,101 @@
         "command": "texBilingual.preview",
         "key": "ctrl+alt+y",
         "mac": "cmd+alt+y",
-        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+        "when": "editorTextFocus && resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
       },
       {
         "command": "texBilingual.acceptInline",
         "key": "tab",
-        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
+        "when": "editorTextFocus && resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
       },
       {
         "command": "texBilingual.rejectInline",
         "key": "escape",
-        "when": "editorTextFocus && resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
+        "when": "editorTextFocus && resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady && !editorHasSelection && !editorHasMultipleSelections && !suggestWidgetVisible && !inlineSuggestionVisible && !inlineEditIsVisible && !inSnippetMode && !editorTabMovesFocus && !renameInputVisible"
       }
     ],
     "menus": {
       "editor/context": [
         {
           "command": "texBilingual.preview",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@9"
         },
         {
           "submenu": "texBilingual.tools",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@8"
         },
         {
           "command": "texBilingual.editEnglish",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && editorHasSelection",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && editorHasSelection",
           "group": "navigation@5"
         },
         {
           "command": "texBilingual.comment",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@6"
         },
         {
           "command": "texBilingual.table",
           "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@7"
+        },
+        {
+          "command": "texBilingual.science",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texbilingual@2"
+        },
+        {
+          "command": "texBilingual.studio",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.fillNotes",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.terms",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.drafts",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.projects",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.exchange",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.evidence",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
+        },
+        {
+          "command": "texBilingual.privacy",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "texBilingual@9"
         }
       ],
       "editor/title": [
         {
+          "command": "texBilingual.studio",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "navigation@1.1"
+        },
+        {
           "command": "texBilingual.preview",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@2"
         },
         {
@@ -349,7 +485,7 @@
         },
         {
           "command": "texBilingual.settings",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@3"
         },
         {
@@ -360,7 +496,7 @@
         {
           "command": "texBilingual.configure",
           "group": "navigation@4",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.reviewItems",
@@ -369,11 +505,40 @@
         },
         {
           "command": "texBilingual.workbench",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|chinese|comparison|comparison_zh)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "navigation@0"
+        },
+        {
+          "command": "texBilingual.science",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
+          "group": "navigation@2.5"
         }
       ],
       "texBilingual.tools": [
+        {
+          "command": "texBilingual.science",
+          "group": "2_merge@0"
+        },
+        {
+          "command": "texBilingual.resolveMerge",
+          "group": "2_merge@0"
+        },
+        {
+          "command": "texBilingual.mergeEvidence",
+          "group": "2_merge@1"
+        },
+        {
+          "command": "texBilingual.confirmPair",
+          "group": "2_merge@2"
+        },
+        {
+          "command": "texBilingual.undoMerge",
+          "group": "2_merge@4"
+        },
+        {
+          "command": "texBilingual.mergeDisk",
+          "group": "2_merge@3"
+        },
         {
           "command": "texBilingual.build",
           "group": "1_build@0"
@@ -389,17 +554,17 @@
         {
           "command": "texBilingual.preview",
           "group": "2_sync@3",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.codex",
           "group": "2_sync@4",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.toggle",
           "group": "2_sync@5",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.check",
@@ -432,12 +597,12 @@
         },
         {
           "command": "texBilingual.rewriteAbstract",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "2_sync@4"
         },
         {
           "command": "texBilingual.formatNotes",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "2_sync@5"
         },
         {
@@ -446,38 +611,38 @@
         },
         {
           "command": "texBilingual.toggleInline",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "2_inline@19"
         },
         {
           "command": "texBilingual.inlineNow",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && config.texBilingual.inlineSuggest",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && config.texBilingual.inlineSuggest",
           "group": "2_inline@20"
         },
         {
           "command": "texBilingual.acceptInline",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady",
           "group": "2_inline@21"
         },
         {
           "command": "texBilingual.rejectInline",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && texBilingual.inlineReady",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && texBilingual.inlineReady",
           "group": "2_inline@22"
         },
         {
           "command": "texBilingual.splitList",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted",
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted",
           "group": "2_sync@4"
         },
         {
           "command": "texBilingual.configure",
           "group": "3_settings@1",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.rewriteParagraph",
           "group": "2_sync@2",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted"
         },
         {
           "command": "texBilingual.workbench",
@@ -486,7 +651,7 @@
         {
           "command": "texBilingual.editEnglish",
           "group": "4_write",
-          "when": "resourceScheme == file && resourceFilename =~ /^(main|comparison)\\.tex$/ && isWorkspaceTrusted && editorHasSelection"
+          "when": "resourceScheme == file && resourceExtname == .tex && isWorkspaceTrusted && editorHasSelection"
         },
         {
           "command": "texBilingual.consistency",
@@ -817,6 +982,27 @@
           "description": "仅在投稿前检查页数，0 表示不限制。",
           "minimum": 0,
           "maximum": 9999
+        },
+        "texBilingual.scienceHints": {
+          "type": "string",
+          "enum": [
+            "gentle",
+            "all",
+            "off"
+          ],
+          "enumItemLabels": [
+            "轻提示（推荐）",
+            "详细提示",
+            "关闭提示"
+          ],
+          "enumDescriptions": [
+            "默认最多三条，提示本次改动中可能不一致的科学事实。",
+            "展开更多可解释的差异，最多十二条。",
+            "不显示自动提示。仍可手动查找联动位置。"
+          ],
+          "default": "gentle",
+          "scope": "resource",
+          "description": "核对数字单位、实验对象、均值与中位数、变化量与终值等。仅供审阅，不拦截写入，不额外调用模型。"
         }
       }
     },
@@ -832,7 +1018,7 @@
     "url": "https://github.com/TobuChiri/tex-bilingual-writer.git"
   },
   "scripts": {
-    "test": "node test/smoke.js && node test/inlineDiff.js && node test/dshKey.js && node test/forwardSync.js && node test/tools.js && node test/media.js && node test/historyPanel.js && node test/submission.js"
+    "test": "node --test test/science.cjs test/merge.js test/journal.js && node test/smoke.js && node test/inlineDiff.js && node test/dshKey.js && node test/forwardSync.js && node test/tools.js && node test/media.js && node test/historyPanel.js && node test/submission.js"
   },
   "keywords": [
     "LaTeX",

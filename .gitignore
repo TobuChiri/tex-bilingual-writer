@@ -22,3 +22,16 @@ node_modules/
 dist/
 coverage/
 .DS_Store
+.dsh/
+*.pfx
+*.exe
+*.bak
+*.bak.*
+*.private.*
+*.tex
+*.bib
+*.csv
+!example/*.tex
+!example/**/*.tex
+!example/**/*.bib
+!example/**/*.csv

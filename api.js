@@ -39,7 +39,8 @@ function reasoning(model,effort){
   return effort==='none'?{thinking:{type:'disabled'}}:{thinking:{type:'enabled'},reasoning_effort:effort}
  return {reasoning_effort:effort}
 }
-function post(base,key,body,signal){
+function post(base,key,body,signal,object=false){
+ require('./studio/privacy.cjs').guard()
  const url=new URL(base+'/chat/completions')
  const client=require(url.protocol==='https:'?'node:https':'node:http')
  return new Promise((resolve,reject)=>{
@@ -55,11 +56,7 @@ function post(base,key,body,signal){
   }
   const req=client.request(url,{method:'POST',headers,signal},resp=>{
    const status=resp.statusCode
-   if(status!==200){
-    resp.resume()
-    return finish('API 请求失败（'+status+'）。'+([401,403].includes(status)?'请检查密钥与订阅权限。':
-     status===429?'额度或速率受限，请稍后再试。':'请检查 API 地址、模型及推理强度。'))
-   }
+   if(status!==200)return require('./studio/connection.cjs').rejectResponse(resp,base,finish)
    let raw=''
    resp.setEncoding('utf8')
    resp.on('error',()=>finish('接收 API 响应失败。'))
@@ -68,7 +65,8 @@ function post(base,key,body,signal){
     try{
      const reply=JSON.parse(raw).choices[0]
      if(reply.finish_reason!=='stop')return finish('模型未正常完成，请减少选区或调整推理强度。')
-     finish(null,JSON.parse(reply.message.content).items)
+     const data=JSON.parse(reply.message.content)
+      finish(null,object?data:data.items)
     }catch{finish('模型未返回有效 JSON。请检查模型是否支持结构化回复。')}
    })
   })
@@ -78,6 +76,7 @@ function post(base,key,body,signal){
  })
 }
 async function request(prompt,options,secrets,signal){
+ require('./studio/privacy.cjs').guard()
  const {base,key}=await credentials(options,secrets)
  const model=options.model==='custom'?options.customModel.trim():options.model
  if(!model)throw Error('请填写自定义模型 ID。')
@@ -91,4 +90,4 @@ async function translate(job,terms,options,secrets,signal){
  const rows=await request(buildPrompt(job.units,terms,options.reference),options,secrets,signal)
  return restore(job,rows,terms)
 }
-module.exports={official,endpoint,credentials,reasoning,secretId,dshKey,translate,request}
+module.exports={post,official,endpoint,credentials,reasoning,secretId,dshKey,translate,request}

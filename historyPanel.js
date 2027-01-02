@@ -51,12 +51,12 @@ function dependencies(text,images,graphicDirs){
  }
  return refs
 }
-async function recordedImages(dir,dirs){
+async function recordedImages(dir,dirs,entries){
  const {recorded}=require('./submission')
  const names=new Set()
- for(const root of roots){
+ for(const root of entries){
   for(const out of dirs){
-   const file=await regular(dir,out+root.replace('.tex','.fls'))
+   const file=await regular(dir,out+root.replace(/\.tex$/i,'.fls'))
    if(!file||file.info.size>8*MiB)continue
    for(const name of recorded(await fs.readFile(file.target,'utf8'),dir)){
     if(names.size>=1500)break
@@ -67,19 +67,52 @@ async function recordedImages(dir,dirs){
  }
  return names
 }
-async function capture(dir,{named=false,pdfDirs=[],recordDirs=['preview-vscode/','']}={}){
+function projectEntries(entry){
+ if(!entry||roots.includes(entry))return roots
+ if(!localName(entry)||entry.includes('/')||!/\.tex$/i.test(entry)||privateName(entry))throw Error('主稿名无法用于本地快照。')
+ return [entry]
+}
+// A root hint alone never authorizes collecting a different paper.
+// Restrict project lookup to a trusted workspace and verify actual inclusion.
+async function snapshotScope(file,text,workspace){
+ const dir=path.dirname(file),entry=path.basename(file)
+ const local={dir,entry,name:entry}
+ if(roots.includes(entry))return local
+ const project=require('./native/project.cjs')
+ const hint=project.hintOf(text)
+ if(!hint&&project.hasMain(text))return local
+ const boundary=workspace||dir
+ if(!project.relative(boundary,file))return local
+ let folder=dir
+ for(let depth=0;depth<9;depth++){
+  const main=path.resolve(folder,hint||'main.tex'),base=path.dirname(main)
+  const rel=project.relative(boundary,main),name=project.relative(base,file)
+  if(!rel||!name||project.same(file,main))break
+  if(await regular(boundary,rel)){
+   try{
+    const graph=await project.graph(main)
+    if(graph.sources.has(project.key(file))&&project.hasMain(graph.root.text))return {dir:base,entry:path.basename(main),name}
+   }catch{}
+  }
+  if(hint||project.same(folder,boundary)||path.dirname(folder)===folder)break
+  folder=path.dirname(folder)
+ }
+ return local
+}
+async function capture(dir,{named=false,pdfDirs=[],recordDirs=['preview-vscode/',''],entry}={}){
+ const entries=projectEntries(entry)
  const files=[],issues=new Set(),seen=new Set(),graphicDirs=new Set()
- const queue=roots.map(n=>({file:n,options:[n],optional:true}))
- if(named)for(const f of roots)queue.push({file:f.replace('.tex','.pdf'),options:pdfDirs.map(p=>p+f.replace('.tex','.pdf')),optional:true,compiled:true})
+ const queue=entries.map(n=>({file:n,options:[n],optional:true}))
+ if(named)for(const f of entries)queue.push({file:f.replace(/\.tex$/i,'.pdf'),options:pdfDirs.map(p=>p+f.replace(/\.tex$/i,'.pdf')),optional:true,compiled:true,source:f})
  let size=0,checks=0,records
  for(let i=0;i<queue.length;i++){
   const ref=queue[i]
   if(files.length>=256||checks>1500||queue.length>3000){issues.add('依赖过多，已达到快照扫描上限');break}
-  if(ref.compiled&&!files.some(f=>f.name===ref.file.replace('.pdf','.tex')))continue
+  if(ref.compiled&&!files.some(f=>f.name===ref.source))continue
   if(ref.image&&/#\d/.test(ref.file)){
    if((ref.file.match(/#\d/g)||[]).length>3){issues.add('图片路径参数过多，请单独备份');continue}
    const {matchesPattern}=require('./submission')
-   records??=await recordedImages(dir,recordDirs)
+   records??=await recordedImages(dir,recordDirs,entries)
    const used=[...records].filter(file=>ref.options.some(p=>matchesPattern(p,file)))
    if(!used.length)issues.add(short(ref.file)+' 缺少对应的编译记录，请先编译')
    for(const file of used)queue.push({file,options:[file]})
@@ -113,7 +146,7 @@ async function capture(dir,{named=false,pdfDirs=[],recordDirs=['preview-vscode/'
   files.push({name:n,hash:digest(data),bytes:data.length,data,compiled:!!ref.compiled})
   size+=data.length
  }
- if(!files.some(f=>roots.includes(f.name)))throw Error('未找到可备份的主稿，请检查 main.tex 或 chinese.tex 是否已保存、超限或包含凭据。')
+ if(!files.some(f=>entries.includes(f.name)))throw Error('未找到可备份的主稿，请检查文件是否已保存、超限或包含凭据。')
  return {files,issues:[...issues]}
 }
 
@@ -141,8 +174,9 @@ async function atomic(file,data){
  try{await fs.writeFile(tmp,data,{flag:'wx',mode:0o600});await fs.rename(tmp,file)}
  finally{await fs.unlink(tmp).catch(()=>{})}
 }
-function repository(home,dir){
- const base=path.join(home,'papers',digest(key(dir))),index=path.join(base,'index.json')
+function repository(home,dir,entry){
+ const identity=projectEntries(entry)===roots?dir:path.join(dir,entry)
+ const base=path.join(home,'papers',digest(key(identity))),index=path.join(base,'index.json')
  function blob(f){
   if(!/^[a-f0-9]{64}$/.test(f.hash)||!localName(f.name))throw Error('快照索引异常。')
   return path.join(base,f.hash+(/\.pdf$/i.test(f.name)?'.pdf':'.bin'))
@@ -196,7 +230,7 @@ function repository(home,dir){
    if(initial&&data.history.length)return false
    // A restore checkpoint is pinned like a named snapshot but only needs
    // source dependencies. Never proceed with a partial/mismatched target.
-   const snapshot=await capture(dir,{named:!!label&&!protect,pdfDirs,recordDirs})
+   const snapshot=await capture(dir,{named:!!label&&!protect,pdfDirs,recordDirs,entry})
    if(protect){
     const file=snapshot.files.find(f=>f.name===protect.name)
     if(!file)throw Error('未能备份当前文件，已取消恢复。请检查依赖、文件大小和凭据提示。')
@@ -246,6 +280,10 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
  const subs=[],appending=new Map(),pending=new Map(),views=new Map()
  const scheme=ctx.extension.id.replace(/\./g,'-').toLowerCase()+'-history'
  const repo=d=>repository(ctx.globalStorageUri.fsPath,path.dirname(d.fileName))
+ const snapshotFor=async d=>{
+  const scope=await snapshotScope(d.fileName,d.getText(),ws.getWorkspaceFolder?.(d.uri)?.uri.fsPath)
+  return {...scope,store:repository(ctx.globalStorageUri.fsPath,scope.dir,scope.entry)}
+ }
  const info=s=>w.setStatusBarMessage('TeX · '+s,5500)
  const report=e=>output.appendLine('本地历史 · '+e.message)
  let closed=false
@@ -261,18 +299,19 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   validateInput:s=>sensitive(s)?'请勿在版本标签或批注中存放凭据。':s.length>1000?'请精简至 1000 字以内。':undefined}))
  function auto(d,initial){
   if(!supported(d)||!config(d).get('autoHistory',true))return
-  const store=repo(d)
+  void snapshotFor(d).then(({store})=>append(d,initial,store)).catch(report)
+ }
+ function append(d,initial,store){
   const last=appending.get(store.base)||Promise.resolve()
   const run=last.then(async()=>{
-   if(closed||!config(d).get('autoHistory',true))return
+   if(closed||!supported(d)||!config(d).get('autoHistory',true))return
    const item=await store.save({initial,interval:config(d).get('historyInterval',5),limit:config(d).get('historyLimit',60)})
    if(item?.issues?.length)report(Error(item.issues.join('、')))
   }).catch(e=>{report(e);info('本地备份失败，请查看写作助手输出')})
   appending.set(store.base,run)
   void run.then(()=>{if(appending.get(store.base)===run)appending.delete(store.base)})
  }
- function pdfDirectories(d){
-  const folder=path.dirname(d.fileName)
+ function pdfDirectories(d,folder){
   const out=ws.getConfiguration('latex-workshop',d.uri).get('latex.outDir','%DIR%').replaceAll('%DIR%',()=>folder)
   const rel=path.relative(folder,path.resolve(folder,out)).split(path.sep).join('/')
   return [...new Set([rel?rel+'/':'','preview-vscode/',''])]
@@ -283,11 +322,11 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   if(!label)return
   const choice=await pick('备份磁盘上已保存的稿件和本地依赖',['包含现有 PDF（不会重新编译）','仅源文件与插图'])
   if(!choice)return
-  const dir=path.dirname(d.fileName)
+  const {dir,store}=await snapshotFor(d)
   if(ws.textDocuments.some(x=>x.isDirty&&x.uri.scheme==='file'&&src(x.fileName)&&localName(path.relative(dir,x.fileName).split(path.sep).join('/'))))
    throw Error('当前论文有未保存的修改，请先保存后再建立命名快照。')
-  const recordDirs=pdfDirectories(d)
-  const r=await repo(d).save({label,recordDirs,pdfDirs:choice.startsWith('包含')?recordDirs:[]})
+  const recordDirs=pdfDirectories(d,dir)
+  const r=await store.save({label,recordDirs,pdfDirs:choice.startsWith('包含')?recordDirs:[]})
   info('已备份「'+label+'」，共 '+r.files.length+' 个文件')
   if(r.issues.length){
    output.appendLine('快照未收录 · '+r.issues.join('、'))
@@ -307,7 +346,7 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   return list.map(item=>({label:item.label?'$(star-full) '+item.label:item.initial?'$(history) 首次记录':'$(history) 自动备份',
    description:stamp(item.time),detail:item.files.length+' 个文件'+(item.issues.length?' · '+item.issues.length+' 项未收录':''),item}))
  }
- async function restore(d,stored,paragraph){
+ async function restore(d,stored,paragraph,scope){
   if(w.activeTextEditor?.document!==d)throw Error('稿件已切换，请重新选择版本。')
   if(d.isDirty)throw Error('当前文件有未保存的修改，请先保存后再恢复。')
   const before=d.getText(),version=d.version
@@ -327,17 +366,19 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   check()
   if(d.getText(range)===replacement)return info('所选内容与当前稿相同')
   const proposed=before.slice(0,d.offsetAt(range.start))+replacement+before.slice(d.offsetAt(range.end))
-  const name=path.basename(d.fileName)
+  const {name,dir,store}=scope
   await cmd.executeCommand('vscode.diff',d.uri,readonly(name,proposed),'恢复预览 · '+name,{preview:true})
   const yes='应用到编辑器'
   if(await w.showWarningMessage('右侧为候选稿。确认后将先建立「恢复前」源码快照，再修改 '+name+'。开启自动保存时可能立即保存。',yes,'取消')!==yes)return
   const ed=await w.showTextDocument(d,{preview:false})
   check()
-  const store=repo(d)
+  const latest=await snapshotFor(d)
+  if(latest.store.base!==store.base||latest.name!==name)throw Error('工程主稿已改变，请重新选择版本。')
+  check()
   const checkpoint=await store.save({label:'恢复前 · '+name,protect:{name,before}})
   const entry=checkpoint.files.find(f=>f.name===name)
   await store.read(entry)
-  const current=await regular(path.dirname(d.fileName),name)
+  const current=await regular(dir,name)
   if(!current||current.info.size!==entry.bytes||digest(await fs.readFile(current.target))!==entry.hash)
    throw Error('备份期间磁盘稿已变化，已取消恢复。')
   check()
@@ -346,10 +387,10 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   info('已应用历史内容，可使用撤销恢复修改前的正文')
  }
  async function history(){
-  const d=active().document,name=path.basename(d.fileName),store=repo(d)
+  const d=active().document,scope=await snapshotFor(d),{name,store,dir}=scope
   await appending.get(store.base)
   const list=(await store.state()).history
-  const pickVersion=await pick('论文历史 · '+path.basename(path.dirname(d.fileName)),
+  const pickVersion=await pick('论文历史 · '+path.basename(dir),
    [{label:'$(add) 建立命名快照',create:true},...versionItems(list)])
   if(!pickVersion)return
   if(pickVersion.create)return snapshot()
@@ -371,7 +412,7 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
    }
    return cmd.executeCommand('vscode.diff',readonly(name,await textOf(store,f)),to,name+' · '+title,{preview:false})
   }
-  if(action===file||action===paragraph)return restore(d,await textOf(store,f),action===paragraph)
+  if(action===file||action===paragraph)return restore(d,await textOf(store,f),action===paragraph,scope)
   if(action===rename){
    const value=await input('添加标签后此记录会长期保留，文件范围不变',r.label)
    if(value)await store.update(s=>{
@@ -529,4 +570,4 @@ function install({v,ctx,register,config,rootOf,output,prefix}){
   dispose(){closed=true;for(const timer of pending.values())clearTimeout(timer);for(const sub of subs)sub.dispose();views.clear()}
  }
 }
-module.exports={install,repository,capture,locate,selectedBlock,autoPlan}
+module.exports={install,repository,capture,snapshotScope,locate,selectedBlock,autoPlan}

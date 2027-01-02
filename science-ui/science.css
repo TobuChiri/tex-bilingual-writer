@@ -1,0 +1,82 @@
+/* The same accessible document view runs in both hosts. */
+.checks .check svg.quantity-change{color:var(--muted)}
+body.sc-host{margin:0;padding:0;overflow:hidden}
+body.sc-host #science{height:100vh;max-width:1050px;margin:auto}
+dialog.wide:has(.science){width:min(63rem,94vw)}
+.science{
+ --sc-text:var(--vscode-foreground,#112339);--sc-fade:var(--vscode-descriptionForeground,#53646f);
+ --sc-bg:var(--vscode-editor-background,#fff);--sc-accent:var(--vscode-textLink-foreground,#00695e);
+ --sc-wash:color-mix(in srgb,var(--sc-accent) 8%,var(--sc-bg));
+ --sc-tone:color-mix(in srgb,var(--sc-text) 4%,var(--sc-bg));
+ --sc-border:color-mix(in srgb,var(--sc-text) 19%,var(--sc-bg));
+ --sc-rule:var(--vscode-contrastBorder,var(--sc-border));
+ --sc-action:var(--vscode-button-background,#007264);--sc-on:var(--vscode-button-foreground,#fff);
+ --sc-warn:var(--vscode-editorWarning-foreground,#925608);--sc-minus:color-mix(in srgb,var(--vscode-errorForeground,#982c36) 78%,var(--sc-text));
+ --sc-plus:color-mix(in srgb,var(--vscode-testing-iconPassed,#006853) 62%,var(--sc-text));
+ --sc-pad:clamp(12px,3vw,24px);
+ font:var(--vscode-font-size,1rem)/1.55 var(--vscode-font-family,var(--sans,sans-serif));
+ container-type:inline-size;display:flex;flex-direction:column;min-width:0;min-height:0;height:min(78vh,52rem);
+ color:var(--sc-text);background:var(--sc-bg);text-align:left;overflow:hidden
+}
+.science *{box-sizing:border-box}
+.science :is(p,h3){margin:0}
+.science :is(input,button,select){font:inherit;color:inherit;letter-spacing:normal}
+.science :is(button,input,select,summary):focus-visible{outline:2px solid var(--sc-accent);outline-offset:2px}
+.science button{cursor:pointer;border:1px solid transparent;background:transparent;padding:.32em .66em;border-radius:6px;flex:none}
+.science button:disabled{opacity:.5;cursor:default}
+.science button:enabled:hover{background:var(--sc-wash);color:var(--sc-accent)}
+.science[aria-busy=true] :is(input,select,button,.sc-row){pointer-events:none}
+.science .sc-main{overflow:auto;min-height:0;flex:1;padding:1em var(--sc-pad) 1.2em;overscroll-behavior:contain}
+.science .sc-main>:not(:first-child),.sc-hits>:not(:first-child){margin-top:.68em}
+.science :is(.sc-spread,.sc-line){display:flex;flex-wrap:wrap;align-items:center;gap:.42em .56em}
+.sc-spread{justify-content:space-between}
+.sc-top:not(:empty),.sc-foot:not(:empty){padding:.68em var(--sc-pad);flex:none}
+.sc-top{border-bottom:1px solid var(--sc-rule)}
+.sc-foot:not(:empty){border-top:1px solid var(--sc-rule)}
+.sc-top:empty,.sc-foot:empty,.sc-notice:empty,.sc-hits:empty{display:none}
+.sc-notice{padding:.64em var(--sc-pad);background:var(--sc-wash);overflow-wrap:anywhere}
+.sc-notice[data-error=true]{color:var(--sc-minus);background:color-mix(in srgb,var(--sc-minus) 8%,var(--sc-bg))}
+.science .sc-btn{border-color:var(--sc-rule)}
+.science .sc-primary,.science .sc-primary:enabled:hover{padding:.48em 1.05em;background:var(--sc-action);color:var(--sc-on);font-weight:600}
+.science .sc-primary:enabled:hover{filter:brightness(1.1)}
+.science .sc-tab,.science .sc-link,.science .sc-active{padding:.24em .53em}
+.science .sc-link{color:var(--sc-accent)}
+.science .sc-active{color:var(--sc-accent);background:var(--sc-wash);font-weight:650}
+.science .sc-field,.science .sc-choice{display:flex;gap:.35em;min-width:0}
+.science .sc-choice{align-items:center;white-space:nowrap}
+.science .sc-field{flex-direction:column}
+.science .sc-fields{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:end;gap:.7em}
+.sc-arrow{padding:.5em 0;color:var(--sc-fade)}
+.science .sc-input{padding:.48em .76em;border:1px solid var(--sc-rule);border-radius:6px;width:100%;min-width:0;background:var(--vscode-input-background,var(--sc-bg));color:var(--vscode-input-foreground,var(--sc-text))}
+.science .sc-choice .sc-input{padding:.3em .5em}
+.science .sc-summary{color:var(--sc-accent);cursor:pointer;width:fit-content;padding:.25em 0}
+.science details[open] .sc-summary{margin-bottom:.42em}
+.science .sc-term{font-size:.91em;padding:.2em .58em;border-color:var(--sc-rule)}
+.science :is(.sc-section,.sc-muted,.sc-lang,.sc-reason){color:var(--sc-fade);font-size:.92em}
+.science :is(.sc-section,.sc-file,.sc-reason,.sc-caution){overflow-wrap:anywhere}
+.science :is(.sc-tag,.sc-chip,.sc-file){display:inline-flex;align-items:center;flex-wrap:wrap;gap:.28em;font-size:.91em;padding:.15em .51em;border-radius:5px;background:var(--sc-tone)}
+.science :is(.sc-tag,.sc-chip){color:var(--sc-accent);background:var(--sc-wash);font-weight:600}
+.science .sc-chip{border-radius:1.1em;padding:.23em .8em}
+.science .sc-heading{font-size:1.06em;font-weight:650}
+.science .sc-caution{color:var(--sc-warn)}
+.science .sc-row{padding:.73em .92em;border-radius:8px;border:1px solid var(--sc-rule);margin:.55em 0;overflow-wrap:anywhere}
+.science .sc-row[data-checked]{cursor:pointer}
+.science .sc-row[data-checked=true]{border-color:var(--sc-accent);background:var(--sc-wash)}
+.science .sc-row>.sc-line .sc-link{margin-left:auto}
+.science .sc-row>.sc-spread+.sc-spread{margin-top:.46em}
+.science .sc-check{margin:0;width:1.1em;height:1.1em;accent-color:var(--sc-action)}
+.science .sc-snippet{padding:.32em 0;line-height:1.72;white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.science :is(.sc-old,.sc-new,.sc-mark){font-weight:600;padding:.08em .15em;border-radius:3px}
+.science .sc-mark{color:var(--sc-text);background:color-mix(in srgb,var(--sc-warn) 18%,var(--sc-bg))}
+.science .sc-old{color:var(--sc-minus);background:color-mix(in srgb,var(--sc-minus) 10%,var(--sc-bg))}
+.science .sc-new{color:var(--sc-plus);background:color-mix(in srgb,var(--sc-plus) 12%,var(--sc-bg));text-decoration:underline}
+.science .sc-empty,.science .sc-complete{padding:8vh 0;text-align:center;color:var(--sc-fade)}
+.science .sc-complete>.sc-line{justify-content:center;margin-top:1.25em}
+.science .sc-complete>.sc-heading{color:var(--sc-text);font-size:1.3em;margin-bottom:.5em}
+.science .sc-tick{display:inline-block;border-radius:50%;background:var(--sc-wash);color:var(--sc-accent);font-size:2em;margin:.35em;width:1.6em}
+@container(max-width:480px){
+ .science .sc-fields{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.42em}
+ .science .sc-fields button{grid-column:1/-1}
+ .science .sc-row{padding:.6em}
+ .sc-top:not(:empty),.sc-foot:not(:empty){padding:.5em var(--sc-pad)}
+}
